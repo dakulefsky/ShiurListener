@@ -1,5 +1,7 @@
 """Compact, resizable Win32 transport; only changed controls are repainted."""
 import ctypes,sys,threading,pathlib,time
+from language import DEFAULT_LANGUAGE, translate as localized
+from suite_theme import ACCENT, DISABLED, INK, PANEL, RADIUS, SELECTION, WINDOWS_FONT, mini_player_theme
 
 MIN_SIZE=(250,112)
 FRAMELESS_STYLE=0x82040000 # popup, clip children, resize frame; no caption
@@ -8,17 +10,18 @@ COLLAPSED_SIZE=(164,56)
 COLLAPSED_MIN_SIZE=(140,52)
 HOVER_SIZE=(260,56)
 
-def display(state,tracks):
+def display(state,tracks,language='en'):
  track=next((t for t in tracks if t['id']==state['currentId']),None)
- title=track['name'] if track else 'Choose a recordings folder'
+ title=track['name'] if track else localized(language,'Choose a recordings folder')
  n=state.get('skipSeconds',15)
  return title,('Pause' if state['status']=='playing' or state.get('playRequested') else 'Play'),f'−{n}',f'+{n}'
 
-def timing(state,include_speed=True):
+def timing(state,include_speed=True,language='en'):
  def fmt(value):
   value=max(0,int(value));return f'{value//3600}:{value%3600//60:02}:{value%60:02}' if value>=3600 else f'{value//60}:{value%60:02}'
  position=state.get('position',0);duration=state.get('duration',0)
- text=f"{fmt(position)}  ·  {fmt(max(0,duration-position))} left" if duration else fmt(position)
+ remaining=localized(language,'{time} left',time=fmt(max(0,duration-position)))
+ text=f'{fmt(position)}  ·  {remaining}' if duration else fmt(position)
  return text+(f"  ·  {state.get('speed',1):g}×" if include_speed else '')
 
 def color(value,fallback):
@@ -80,7 +83,7 @@ class HoverIntent:
   return self.open
 
 class FloatingBar:
- def __init__(self,player):self.player=player;self.thread=None;self.hwnd=None;self.ready=threading.Event();self.status='';self.post=None
+ def __init__(self,player):self.player=player;self.language=player.saved.get('language',DEFAULT_LANGUAGE);self.thread=None;self.hwnd=None;self.ready=threading.Event();self.status='';self.post=None
  def start(self):
   if sys.platform!='win32':self.status='Floating desktop bar is available on Windows.';return
   self.thread=threading.Thread(target=self._run_guarded,name='shiur-floating-bar',daemon=True);self.thread.start();self.ready.wait(3)
@@ -146,7 +149,7 @@ class FloatingBar:
   except OSError:corner=None
   addfont=bind(gdi,'AddFontResourceExW',ctypes.c_int,[w.LPCWSTR,w.DWORD,w.LPVOID]);removefont=bind(gdi,'RemoveFontResourceExW',w.BOOL,[w.LPCWSTR,w.DWORD,w.LPVOID])
   fontpath=pathlib.Path(__file__).resolve().parent/'assets/Rubik.ttf';fontloaded=bool(fontpath.exists() and addfont(str(fontpath),0x10,None))
-  current_family='Rubik' if fontloaded else 'Segoe UI'
+  current_family=WINDOWS_FONT
   controls={};labels={101:'−15',102:'Play',103:'+15',105:'Open',106:'1x',108:'−',109:'Close mini player'};palette={};resources=[];font=None
   progress_ratio=0.;last_progress=None;hot_control=None
   texts={};enabled={};visible=self.player.saved.get('floatingVisible',False)
@@ -194,7 +197,7 @@ class FloatingBar:
    last_progress=None
   def update():
    nonlocal palette,font,current_family,progress_ratio,last_progress,hot_control,seek_hovered
-   with self.player.lock:state=self.player.snapshot();tracks=self.player.tracks;desired_palette=dict(self.player.saved.get('floatingTheme',{}))
+   with self.player.lock:state=self.player.snapshot();tracks=self.player.tracks;desired_palette=mini_player_theme(self.player.saved.get('floatingTheme',{}))
    next_hot=None
    if visible:
     point=w.POINT()
@@ -220,7 +223,7 @@ class FloatingBar:
     for ident in (hot_control,next_hot):
      if ident in controls:invalidate(controls[ident],None,False)
     hot_control=next_hot
-   desired=desired_palette.get('fontFamily') or ('Rubik' if fontloaded else 'Segoe UI')
+   desired=desired_palette['fontFamily']
    if desired!=current_family:
     replacement=fontfn(-16,0,0,0,500,0,0,0,1,0,0,5,0,desired)
     if replacement:
@@ -228,7 +231,7 @@ class FloatingBar:
      for handle in controls.values():send(handle,0x0030,font,1)
      if old:delete(old)
    if not resources or desired_palette!=palette:
-    palette=desired_palette;background=brush(color(palette.get('surface'),'#F7F7FA'))
+    palette=desired_palette;background=brush(color(palette.get('surface'),PANEL))
     if resources:delete(resources.pop())
     resources.append(background)
     if self.hwnd:invalidate(self.hwnd,None,False)
@@ -241,13 +244,13 @@ class FloatingBar:
    rect=w.RECT();clientrect(controls[107],ctypes.byref(rect))
    progress=(rect.right,rect.bottom,round(max(0,rect.right)*progress_ratio),enabled[107])
    if last_progress!=progress:invalidate(controls[107],None,False);last_progress=progress
-   title,play,back,forward=display(state,tracks)
-   values={100:title,102:play,101:back,103:forward,104:timing(state,False),105:'Open',106:f"{state.get('speed',1):g}x",108:'↗' if collapsed else '−'}
+   title,play,back,forward=display(state,tracks,self.language)
+   values={100:title,102:play,101:back,103:forward,104:timing(state,False,self.language),105:'Open',106:f"{state.get('speed',1):g}x",108:'↗' if collapsed else '−'}
    for ident,text in values.items():
     if texts.get(ident)!=text:
      texts[ident]=text
      if ident in labels:labels[ident]=text
-     settext(controls[ident],text)
+     settext(controls[ident],localized(self.language,text) if ident in labels else text)
   def proc(hwnd,msg,wp,lp):
    nonlocal visible,collapsed,expanded_size,hovered,sizing,hover_origin
    try:
@@ -342,7 +345,7 @@ class FloatingBar:
      if resources:fill(wp,ctypes.byref(rect),resources[0])
      return 1
     if msg==0x0138:
-     setbg(wp,1);setcolor(wp,color(palette.get('onSurface'),'#242332'));return resources[0] if resources else 0
+     setbg(wp,1);setcolor(wp,color(palette.get('onSurface'),INK));return resources[0] if resources else 0
     if msg==0x002B:
      item=ctypes.cast(lp,ctypes.POINTER(DRAWITEM)).contents;primary=item.id==102
      if item.id in (107,110):
@@ -350,29 +353,29 @@ class FloatingBar:
       middle=(item.rect.top+item.rect.bottom)//2
       thickness=4 if item.id==110 else 2
       track=w.RECT(item.rect.left+2,middle-thickness//2,item.rect.right-2,middle+(thickness+1)//2)
-      background=brush(color(palette.get('surfaceContainer'),'#E9EAF0'));fill(item.dc,ctypes.byref(track),background);delete(background)
+      background=brush(color(palette.get('surfaceContainer'),SELECTION));fill(item.dc,ctypes.byref(track),background);delete(background)
       track_width=max(0,track.right-track.left)
       if progress_ratio>0:
        track.right=track.left+round(track_width*progress_ratio)
-       foreground=brush(color(palette.get('primary'),'#6558D3'));fill(item.dc,ctypes.byref(track),foreground);delete(foreground)
+       foreground=brush(color(palette.get('primary'),ACCENT));fill(item.dc,ctypes.byref(track),foreground);delete(foreground)
       if item.id==110:
        center=item.rect.left+2+round(track_width*progress_ratio)
-       thumb_color=color(palette.get('primary'),'#6558D3');thumb=brush(thumb_color);pen=penfn(0,1,thumb_color);oldb=select(item.dc,thumb);oldp=select(item.dc,pen)
+       thumb_color=color(palette.get('primary'),ACCENT);thumb=brush(thumb_color);pen=penfn(0,1,thumb_color);oldb=select(item.dc,thumb);oldp=select(item.dc,pen)
        roundrect(item.dc,center-4,middle-7,center+4,middle+7,8,8)
        select(item.dc,oldp);select(item.dc,oldb);delete(pen);delete(thumb)
       return 1
      active=item.id==hot_control or bool(item.state&1)
-     shade=color(palette.get('primary') if primary else palette.get('surfaceContainer' if active else 'surface'),'#6558D3' if primary else '#E9EAF0' if active else '#F7F7FA')
+     shade=color(palette.get('primary') if primary else palette.get('surfaceContainer' if active else 'surface'),ACCENT if primary else SELECTION if active else PANEL)
      if resources:fill(item.dc,ctypes.byref(item.rect),resources[0])
      fill_hex=f'#{shade&255:02x}{(shade>>8)&255:02x}{(shade>>16)&255:02x}'
      width=item.rect.right-item.rect.left;height=item.rect.bottom-item.rect.top
-     painted=smooth.draw(item.dc,item.rect.left+1,item.rect.top+1,max(1,width-2),max(1,height-2),rounded_png(max(1,width-2),max(1,height-2),12,fill_hex))
+     painted=smooth.draw(item.dc,item.rect.left+1,item.rect.top+1,max(1,width-2),max(1,height-2),rounded_png(max(1,width-2),max(1,height-2),RADIUS,fill_hex))
      if not painted:
       b=brush(shade);pen=penfn(0,1,shade);oldbrush=select(item.dc,b);oldpen=select(item.dc,pen)
-      roundrect(item.dc,item.rect.left+1,item.rect.top+1,item.rect.right-1,item.rect.bottom-1,24,24)
+      roundrect(item.dc,item.rect.left+1,item.rect.top+1,item.rect.right-1,item.rect.bottom-1,2*RADIUS,2*RADIUS)
       select(item.dc,oldpen);select(item.dc,oldbrush);delete(pen);delete(b)
-     ink=color(palette.get('onPrimary') if primary else palette.get('onSurface'),'#FFFFFF' if primary else '#242332')
-     if item.state&4:ink=color('#A7A5B5','#A7A5B5')
+     ink=color(palette.get('onPrimary') if primary else palette.get('onSurface'),PANEL if primary else INK)
+     if item.state&4:ink=color(DISABLED,DISABLED)
      setcolor(item.dc,ink);setbg(item.dc,1)
      if item.id in (102,105,108,109):
       cx=(item.rect.left+item.rect.right)//2;cy=(item.rect.top+item.rect.bottom)//2
@@ -395,7 +398,7 @@ class FloatingBar:
        linefrom(item.dc,cx-3,cy-5,None);lineto(item.dc,cx+5,cy-5);lineto(item.dc,cx+5,cy+3)
       select(item.dc,oldp);select(item.dc,oldb);delete(iconpen);delete(iconbrush)
       return 1
-     old=select(item.dc,font);drawtext(item.dc,labels.get(item.id,''),-1,ctypes.byref(item.rect),0x25);select(item.dc,old);return 1
+     old=select(item.dc,font);drawtext(item.dc,localized(self.language,labels.get(item.id,'')),-1,ctypes.byref(item.rect),0x25);select(item.dc,old);return 1
    except Exception as e:
     with self.player.lock:self.player.error=str(e)
     return 0
@@ -422,9 +425,9 @@ class FloatingBar:
    if not self.hwnd:raise OSError(ctypes.get_last_error(),'Could not create floating bar.')
    for ident in (100,104):controls[ident]=create(0,'STATIC','',0x50004000,0,0,1,1,self.hwnd,ident,instance,None)
    # SS_OWNERDRAW | SS_NOTIFY: clickable, without claiming a keyboard tab stop.
-   controls[107]=create(0,'STATIC','Seek position',0x5000010D,0,0,1,1,self.hwnd,107,instance,None)
-   controls[110]=create(0,'STATIC','Scrub position',0x5000010D,0,0,1,1,self.hwnd,110,instance,None)
-   for ident,text in labels.items():controls[ident]=create(0,'BUTTON',text,0x5001000B,0,0,1,1,self.hwnd,ident,instance,None)
+   controls[107]=create(0,'STATIC',localized(self.language,'Seek position'),0x5000010D,0,0,1,1,self.hwnd,107,instance,None)
+   controls[110]=create(0,'STATIC',localized(self.language,'Scrub position'),0x5000010D,0,0,1,1,self.hwnd,110,instance,None)
+   for ident,text in labels.items():controls[ident]=create(0,'BUTTON',localized(self.language,text),0x5001000B,0,0,1,1,self.hwnd,ident,instance,None)
    if not all(controls.values()):raise RuntimeError('Could not create floating controls.')
    for handle in controls.values():send(handle,0x0030,font,1)
    resize();update();timer(self.hwnd,1,100,None);show(self.hwnd,4 if visible else 0);self.status='ready';self.ready.set()

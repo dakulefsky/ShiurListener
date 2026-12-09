@@ -1,7 +1,8 @@
 """Native Windows folder chooser; no PowerShell or browser dependency."""
 import ctypes
+from language import DEFAULT_LANGUAGE, translate
 
-def choose_recordings_folder(language='en'):
+def choose_recordings_folder(language=DEFAULT_LANGUAGE):
  from ctypes import wintypes as w
  shell=ctypes.WinDLL('shell32',use_last_error=True);ole=ctypes.WinDLL('ole32',use_last_error=True)
  class BROWSEINFO(ctypes.Structure):
@@ -15,7 +16,7 @@ def choose_recordings_folder(language='en'):
  if initialized not in (0,1):raise RuntimeError('Could not open the Windows folder chooser.')
  pidl=None
  try:
-  display=ctypes.create_unicode_buffer(32768);dialog=BROWSEINFO(None,None,ctypes.cast(display,w.LPWSTR),'Choose recordings folder',0x0241,None,0,0)
+  display=ctypes.create_unicode_buffer(32768);dialog=BROWSEINFO(None,None,ctypes.cast(display,w.LPWSTR),translate(language,'Choose recordings folder'),0x0241,None,0,0)
   pidl=shell.SHBrowseForFolderW(ctypes.byref(dialog))
   if not pidl:return ''
   path=ctypes.create_unicode_buffer(32768)

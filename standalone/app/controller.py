@@ -1,5 +1,19 @@
 """Local library actions shared by the native desktop controls and tests."""
-import hashlib,re,secrets
+import hashlib,re,secrets,unicodedata
+
+_HEBREW_MARKS = re.compile(r'[\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]')
+_SEARCH_PUNCTUATION = str.maketrans({
+ '־':'-', '–':'-', '—':'-',
+ '׳':"'", '‘':"'", '’':"'",
+ '״':'"', '“':'"', '”':'"',
+})
+
+
+def search_text(value):
+ """Normalize Hebrew vowel points and punctuation for library matching."""
+ value = unicodedata.normalize('NFKC', value).casefold()
+ return _HEBREW_MARKS.sub('', value).translate(_SEARCH_PUNCTUATION)
+
 
 def natural_key(value):
  """Keep numbered shiurim in listening order, including nested source folders."""
@@ -22,7 +36,10 @@ class LibraryController:
    elif self.view=='favorites':values=[t for t in values if t.get('favorite',False)]
    elif self.view=='unplayed':values=[t for t in values if not t.get('position',0) and not t.get('completed',False)]
    elif self.view=='finished':values=[t for t in values if t.get('completed',False)]
-   terms=self.query.casefold().split();values=[t for t in values if all(term in (t['name']+' '+t['source']).casefold() for term in terms)]
+   terms=search_text(self.query).split()
+   if terms:
+    searchable=((track,search_text(track['name']+' '+track['source'])) for track in values)
+    values=[track for track,text in searchable if all(term in text for term in terms)]
    if self.view!='continue' or self.explicit_sort:
     key={'name':lambda t:(natural_key(t['name']),natural_key(t['source'])),'resume':lambda t:(t.get('position',0),natural_key(t['name'])),'duration':lambda t:(t.get('duration',0),natural_key(t['name']))}.get(self.sort)
     if key:values.sort(key=key,reverse=self.descending)

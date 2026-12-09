@@ -6,10 +6,39 @@ from window import PlayerWindow
 from engine import Player
 from controller import LibraryController
 import test_player
+def english_window_fixture():
+ fixture=test_player.Tests();fixture.setUp()
+ fixture.player.saved['language']='en'
+ return fixture
+
 @unittest.skipUnless(os.environ.get('DISPLAY') or sys.platform=='win32','Needs a desktop display')
 class Tests(unittest.TestCase):
- def test_settings_and_audio_enhancement_dialogs_have_scrollable_content(self):
+ def test_hebrew_is_default_and_language_choice_persists(self):
   fixture=test_player.Tests();fixture.setUp();window=None
+  try:
+   window=PlayerWindow(fixture.player,fixture.library,lambda _:None);window.root.update()
+   self.assertEqual(window.heading.cget('text'),'כל השיעורים')
+   self.assertEqual(window.tree.cget('displaycolumns'),('duration','resume','name'))
+   self.assertEqual(window.mini_button.itemcget(window.mini_button.word,'text'),'נגן מוקטן')
+   window.settings();window.root.update()
+   choice=window.language_choice
+   self.assertEqual(choice.get(),'עברית')
+   choice.set('English');choice.event_generate('<<ComboboxSelected>>');window.root.update()
+   self.assertEqual(fixture.player.snapshot()['language'],'en')
+   window.close();window=None
+   restored=Player(None,fixture.player.data_dir,fixture.backend)
+   window=PlayerWindow(restored,LibraryController(restored),lambda _:None);window.root.update()
+   self.assertEqual(window.heading.cget('text'),'All shiurim')
+   window.settings();window.root.update()
+   self.assertEqual(window.language_choice.get(),'English')
+   window.language_choice.set('עברית');window.language_choice.event_generate('<<ComboboxSelected>>')
+   self.assertEqual(restored.snapshot()['language'],'he')
+  finally:
+   if window:window.close()
+   fixture.tearDown()
+
+ def test_settings_and_audio_enhancement_dialogs_have_scrollable_content(self):
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None)
    window.settings();window.root.update()
@@ -30,11 +59,11 @@ class Tests(unittest.TestCase):
      yield child
      yield from descendants(child)
    description=next(w for w in descendants(audio) if isinstance(w,window_module.tk.Label) and w.cget('text').startswith('Adjust the sound'))
-   preferred=int(description.cget('wraplength'))
+   preferred=description.winfo_pixels(description.cget('wraplength'))
    audio.geometry('480x420');window.root.update()
-   self.assertLessEqual(int(description.cget('wraplength')),max(180,description.master.master.winfo_width()-48))
+   self.assertLessEqual(description.winfo_pixels(description.cget('wraplength')),max(180,description.master.master.winfo_width()-48))
    audio.geometry('640x700');window.root.update()
-   self.assertGreaterEqual(int(description.cget('wraplength')),min(preferred,description.master.master.winfo_width()-48))
+   self.assertGreaterEqual(description.winfo_pixels(description.cget('wraplength')),min(preferred,description.master.master.winfo_width()-48))
   finally:
    if window:window.close()
    fixture.tearDown()
@@ -42,7 +71,7 @@ class Tests(unittest.TestCase):
  def test_update_download_starts_background_worker(self):
   from unittest.mock import patch
   import pathlib
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None)
    release={'version':'99.0.0','url':'https://example.invalid/setup.exe','sha256':'0'*64,'size':1}
@@ -56,7 +85,7 @@ class Tests(unittest.TestCase):
    fixture.tearDown()
 
  def test_speech_enhancement_accepts_selected_recording_without_playing(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None)
    ident=fixture.player.tracks[0]['id']
@@ -73,7 +102,7 @@ class Tests(unittest.TestCase):
    fixture.tearDown()
 
  def test_settings_audio_navigation_and_controls_remain_operable(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None)
    ident=fixture.player.tracks[0]['id'];window.tree.selection_set(ident);window.library.selected=ident
@@ -100,7 +129,7 @@ class Tests(unittest.TestCase):
    if window:window.close()
    fixture.tearDown()
  def test_hidden_or_cleared_selection_cannot_reset_recordings(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None)
    ident=fixture.player.tracks[0]['id'];fixture.library.selected=ident
@@ -114,7 +143,7 @@ class Tests(unittest.TestCase):
 
  def test_refresh_error_remains_visible_in_collapsed_panel(self):
   from unittest.mock import patch
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None);window.toggle_dock();window.root.update()
    with patch.object(fixture.player,'snapshot',side_effect=RuntimeError('Audio output missing')):
@@ -125,7 +154,7 @@ class Tests(unittest.TestCase):
    fixture.tearDown()
 
  def test_main_playback_panel_collapses_without_stopping_and_remembers_choice(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    fixture.library.play();fixture.player.tick();fixture.backend.position=38
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None);window.root.update()
@@ -146,7 +175,7 @@ class Tests(unittest.TestCase):
    if window:window.close()
    fixture.tearDown()
  def test_long_recording_title_does_not_cover_library_or_hide_collapse(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    fixture.library.play();fixture.player.tick()
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None)
@@ -169,7 +198,7 @@ class Tests(unittest.TestCase):
    if window:window.close()
    fixture.tearDown()
  def test_long_collection_keeps_mini_player_available_and_hover_shows_name(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    name='A long collection name '*6
    fixture.library.collection('folder_create',name)
@@ -178,7 +207,7 @@ class Tests(unittest.TestCase):
    self.assertTrue(window.mini_button.winfo_ismapped())
    self.assertGreater(window.mini_button.winfo_width(),1)
    self.assertLessEqual(window.mini_button.winfo_rootx()+window.mini_button.winfo_width(),window.root.winfo_rootx()+window.root.winfo_width())
-   self.assertLessEqual(window.heading.winfo_rootx()+window.heading.winfo_width(),window.mini_button.winfo_rootx())
+   self.assertLessEqual(window.mini_button.winfo_rooty()+window.mini_button.winfo_height(),window.heading.winfo_rooty())
    tip=window.heading_tip;tip.show();window.root.update()
    self.assertIsNotNone(tip.popup)
    self.assertEqual(tip.popup.winfo_children()[0].cget('text'),name.strip())
@@ -190,7 +219,7 @@ class Tests(unittest.TestCase):
    if window:window.close()
    fixture.tearDown()
  def test_expanded_player_leaves_room_for_recordings_at_minimum_size(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None)
    window.root.geometry(f'{window.minimum_size[0]}x{window.minimum_size[1]}');window.root.update()
@@ -212,7 +241,7 @@ class Tests(unittest.TestCase):
    fixture.tearDown()
  def test_custom_shortcut_editor_saves_and_reloads_global_keys(self):
   import hotkeys
-  fixture=test_player.Tests();fixture.setUp();window=None;calls=[]
+  fixture=english_window_fixture();window=None;calls=[]
   try:
    window=PlayerWindow(fixture.player,fixture.library,calls.append);window.edit_shortcuts();window.root.update()
    ui=window.shortcut_controls;ui['key'].set('F8')
@@ -231,7 +260,7 @@ class Tests(unittest.TestCase):
    fixture.tearDown()
  def test_queue_actions_fit_at_minimum_window_size(self):
   from window import SoftButton
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None);window.show_queue()
    pop=window.queue_window;pop.geometry('600x430');window.root.update()
@@ -246,7 +275,7 @@ class Tests(unittest.TestCase):
  def test_modern_switch_keyboard_does_not_pause_playback(self):
   import tkinter as tk
   from window import SoftToggle
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    fixture.library.play();fixture.player.tick()
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None);window.root.update()
@@ -260,7 +289,7 @@ class Tests(unittest.TestCase):
    fixture.tearDown()
  def test_modern_input_validates_then_accepts_and_escape_cancels(self):
   import tkinter as tk
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None);window.root.update()
    def descendants(widget):
@@ -283,7 +312,7 @@ class Tests(unittest.TestCase):
    if window:window.close()
    fixture.tearDown()
  def test_minimize_opens_bar_and_restore_hides_only_automatic_bar(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   class Bar:
    def __init__(self):self.calls=[];self.hwnd=123;self.status='ready'
    def set_visible(self,visible):self.calls.append(visible);fixture.player.saved['floatingVisible']=visible
@@ -299,7 +328,7 @@ class Tests(unittest.TestCase):
    if window:window.close()
    fixture.tearDown()
  def test_new_collection_assignment_is_one_operation(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None)
    fixture.library.selected=fixture.player.tracks[0]['id'];window.tree.selection_set(fixture.library.selected);window.assign_collection('My recordings')
@@ -310,7 +339,7 @@ class Tests(unittest.TestCase):
    fixture.tearDown()
  def test_custom_seek_and_volume_controls(self):
   from types import SimpleNamespace
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    fixture.library.play();fixture.player.tick()
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None);window.root.update()
@@ -322,7 +351,7 @@ class Tests(unittest.TestCase):
    if window:window.close()
    fixture.tearDown()
  def test_batch_collections_sorting_and_saved_window_size(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None);wanted=[min(1120,window.root.winfo_screenwidth()-40),min(740,window.root.winfo_screenheight()-80)];window.root.geometry(f'{wanted[0]}x{wanted[1]}');window.root.update()
    ids=list(window.tree.get_children());window.select_all();window.root.update()
@@ -347,7 +376,7 @@ class Tests(unittest.TestCase):
  def test_soft_button_command_can_be_rebound(self):
   import tkinter as tk
   from window import SoftButton
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None)
    calls=[]
@@ -361,7 +390,7 @@ class Tests(unittest.TestCase):
    fixture.tearDown()
  def test_space_on_focused_button_does_not_toggle_twice(self):
   import tkinter as tk
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    fixture.library.play();fixture.player.tick()
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None);window.root.update()
@@ -378,7 +407,7 @@ class Tests(unittest.TestCase):
    if window:window.close()
    fixture.tearDown()
  def test_multiple_resume_rows_and_reopen(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    (fixture.audio/'03.wav').write_bytes(b'fake');fixture.player.scan();ids=[t['id'] for t in fixture.player.tracks]
    for ident,position in zip(ids,[65.432,23.789,119.9]):
@@ -398,7 +427,7 @@ class Tests(unittest.TestCase):
  def test_update_handoff_saves_positions_and_cancels_if_close_fails(self):
   import json
   from unittest.mock import Mock,patch
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    fixture.library.play();fixture.player.tick();fixture.backend.position=65.432
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None);window.root.update();helper=Mock()
@@ -411,7 +440,7 @@ class Tests(unittest.TestCase):
    if window:window.close()
    fixture.tearDown()
  def test_column_dividers_are_locked_but_headings_still_sort(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None);window.root.update()
    y=12;separator=next(x for x in range(window.tree.winfo_width()) if window.tree.identify_region(x,y)=='separator')
@@ -426,7 +455,7 @@ class Tests(unittest.TestCase):
    fixture.tearDown()
  def test_idle_refresh_does_not_rebuild_list_or_canvas_items(self):
   from unittest.mock import patch
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None);window.root.update();window.refresh();window.root.update()
    items=window.seek.find_all()
@@ -442,7 +471,7 @@ class Tests(unittest.TestCase):
    if window:window.close()
    fixture.tearDown()
  def test_favorites_queue_and_listening_tools_keep_current_place(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    fixture.library.play();fixture.player.tick();fixture.backend.position=42.875
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None);window.root.update()
@@ -460,7 +489,7 @@ class Tests(unittest.TestCase):
    if window:window.close()
    fixture.tearDown()
  def test_settings_audio_enhancement_buttons_open_and_respond(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None)
    ident=fixture.player.tracks[0]['id']
@@ -489,7 +518,7 @@ class Tests(unittest.TestCase):
    if window:window.close()
    fixture.tearDown()
  def test_shortcut_editor_explains_preview_and_save_steps(self):
-  fixture=test_player.Tests();fixture.setUp();window=None
+  fixture=english_window_fixture();window=None
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None)
    window.edit_shortcuts();window.root.update()
@@ -513,7 +542,7 @@ class Tests(unittest.TestCase):
    fixture.tearDown()
 
  def test_modern_popup_menu_uses_app_buttons_and_runs_action(self):
-  fixture=test_player.Tests();fixture.setUp();window=None;calls=[]
+  fixture=english_window_fixture();window=None;calls=[]
   try:
    window=PlayerWindow(fixture.player,fixture.library,lambda _:None)
    popup=window_module.ModernPopupMenu(window.root,40,40,[('Rename recording…',lambda:calls.append('rename')),None,('Play next',lambda:calls.append('next'))])

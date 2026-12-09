@@ -55,6 +55,20 @@ class Tests(unittest.TestCase):
   restored=Player(None,self.root/'data',Audio())
   self.assertFalse(restored.saved['speechEnhancementEnabled'])
 
+ def test_previous_enhanced_copy_plays_until_a_new_aligned_copy_exists(self):
+  ident=self.player.tracks[0]['id']
+  cache=self.player.speech_cache_path(ident)
+  old=cache.with_name(cache.name.replace('-aligned-', '-'))
+  old.parent.mkdir(parents=True)
+  old.write_bytes(b'previous enhanced copy')
+  self.player.saved['speechEnhancementEnabled']=True
+  self.player.load(ident,autoplay=False)
+  self.assertEqual(pathlib.Path(self.backend.path),old)
+  cache.write_bytes(b'aligned enhanced copy')
+  self.player.load(ident,autoplay=False)
+  self.assertEqual(pathlib.Path(self.backend.path),cache)
+  self.assertTrue(old.is_file())
+
  def test_speech_suppression_strength_is_persisted_and_separates_cache(self):
   ident=self.player.tracks[0]['id'];balanced=self.player.speech_cache_path(ident)
   self.player.saved['speechEnhancementStrength']=50;self.player.persist()

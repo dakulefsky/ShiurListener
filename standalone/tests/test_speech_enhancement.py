@@ -30,12 +30,13 @@ class FakeFunction:
 
 
 class FakeNativeLibrary:
-    def __init__(self, frame_length=4, output_values=None):
+    def __init__(self, frame_length=160, output_values=None):
         self.frame_length = frame_length
         self.output_values = output_values
         self.freed_sessions = []
         self.freed_models = []
         self.processed_frames = 0
+        self.previous = [0.0] * frame_length
         self.weya_nc_model_load_from_path = FakeFunction(lambda path: 101)
         self.weya_nc_model_free = FakeFunction(lambda model: self.freed_models.append(model))
         self.weya_nc_session_create = FakeFunction(lambda model, rate, strength: 202)
@@ -49,7 +50,8 @@ class FakeNativeLibrary:
             if self.output_values is not None:
                 outgoing[index] = self.output_values[index % len(self.output_values)]
             else:
-                outgoing[index] = incoming[index]
+                outgoing[index] = self.previous[index]
+        self.previous = list(incoming)
 
 
 def write_wav(path, samples, rate=16000, channels=1, width=2):
@@ -161,9 +163,9 @@ class SpeechEnhancementTests(unittest.TestCase):
         self.assertFalse(enhancement._is_supported_wav(other))
 
     def test_process_preserves_sample_count_and_identity_audio(self):
-        original = [0, 100, -200, 32767, -32768, 900, -700]
+        original = [0, 100, -200, 32767, -32768, 900, -700] * 23
         write_wav(self.source, original)
-        native = FakeNativeLibrary(frame_length=4)
+        native = FakeNativeLibrary()
         progress = []
         timings = {}
         with mock.patch.object(enhancement.ctypes, "CDLL", return_value=native):
@@ -175,25 +177,49 @@ class SpeechEnhancementTests(unittest.TestCase):
         self.assertEqual(params.nframes, len(original))
         self.assertEqual(params.framerate, 16000)
         self.assertEqual(params.nchannels, 1)
-        self.assertEqual(native.processed_frames, 2)
+        self.assertEqual(native.processed_frames, 3)
         self.assertEqual(native.freed_sessions, [202])
         self.assertEqual(native.freed_models, [101])
         self.assertEqual(progress[-1], 98)
         self.assertGreaterEqual(timings["denoising_frame_seconds"], 0)
         self.assertGreaterEqual(timings["output_write_seconds"], 0)
 
-    def test_output_clips_extremes_and_replaces_non_finite_values_with_silence(self):
+    def test_output_bounds_model_values_and_uses_original_for_non_finite_values(self):
         write_wav(self.source, [1, 2, 3, 4])
-        native = FakeNativeLibrary(frame_length=4, output_values=[-1.5, 1.5, float("nan"), float("inf")])
+        native = FakeNativeLibrary(output_values=[-1.5, 1.5, float("nan"), float("inf")])
         with mock.patch.object(enhancement.ctypes, "CDLL", return_value=native):
             enhancement._process_wav(self.source, self.output, self.root / "fake.dll",
                                      self.root / "fake-model.tar.gz", None, None)
         _, actual = read_samples(self.output)
-        self.assertEqual(actual, [-32768, 32767, 0, 0])
+        self.assertEqual(actual, [-29491, 29491, 3, 4])
+
+    def test_short_recording_keeps_its_first_and_last_samples(self):
+        write_wav(self.source, [500, -1000, 800])
+        native = FakeNativeLibrary()
+        with mock.patch.object(enhancement.ctypes, "CDLL", return_value=native):
+            enhancement._process_wav(self.source, self.output, self.root / "fake.dll",
+                                     self.root / "fake-model.tar.gz", None, None)
+        _, actual = read_samples(self.output)
+        self.assertEqual(actual, [500, -1000, 800])
+        self.assertEqual(native.processed_frames, 2)
+
+    def test_truncated_wav_cannot_replace_existing_enhanced_copy(self):
+        write_wav(self.source, [100] * 200)
+        self.source.write_bytes(self.source.read_bytes()[:-24])
+        write_wav(self.output, [1000, 2000])
+        existing = self.output.read_bytes()
+        runtime = self.root / "runtime" / "speech"
+        runtime.mkdir(parents=True)
+        (runtime / "weya_nc.dll").touch()
+        (runtime / "advanced_dfnet16k_model_best_onnx.tar.gz").touch()
+        with mock.patch.object(enhancement.ctypes, "CDLL", return_value=FakeNativeLibrary()):
+            with self.assertRaisesRegex(ValueError, "declared duration"):
+                enhancement.enhance_file(self.source, self.output, self.root)
+        self.assertEqual(self.output.read_bytes(), existing)
 
     def test_cancelled_processing_frees_native_resources(self):
         write_wav(self.source, [10, 20, 30, 40])
-        native = FakeNativeLibrary(frame_length=4)
+        native = FakeNativeLibrary()
         cancelled = threading.Event()
         cancelled.set()
         with mock.patch.object(enhancement.ctypes, "CDLL", return_value=native):

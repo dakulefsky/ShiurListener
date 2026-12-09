@@ -1,4 +1,5 @@
 """Explicit, local profile backups. Audio files are never part of a backup."""
+from language import DEFAULT_LANGUAGE
 import copy
 import datetime
 import json
@@ -210,7 +211,7 @@ def import_profile(player, path):
         safety = player.data_dir / ('state-before-restore-' + datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f') + '.json')
         _write(safety, previous)
         state = {'currentId': None, 'queue': [], 'autoNext': False, 'speed': 1,
-                 'volume': 1, 'skipSeconds': 15, 'bookmarks': {}, 'language': 'en', **restored}
+                 'volume': 1, 'skipSeconds': 15, 'bookmarks': {}, 'language': DEFAULT_LANGUAGE, **restored}
         for key in DEVICE_SETTINGS:
             state.pop(key, None)
             if key in previous:
