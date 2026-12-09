@@ -30,11 +30,11 @@ class Tests(unittest.TestCase):
      yield child
      yield from descendants(child)
    description=next(w for w in descendants(audio) if isinstance(w,window_module.tk.Label) and w.cget('text').startswith('Adjust the sound'))
-   preferred=int(description.cget('wraplength'))
+   preferred=description.winfo_pixels(description.cget('wraplength'))
    audio.geometry('480x420');window.root.update()
-   self.assertLessEqual(int(description.cget('wraplength')),max(180,description.master.master.winfo_width()-48))
+   self.assertLessEqual(description.winfo_pixels(description.cget('wraplength')),max(180,description.master.master.winfo_width()-48))
    audio.geometry('640x700');window.root.update()
-   self.assertGreaterEqual(int(description.cget('wraplength')),min(preferred,description.master.master.winfo_width()-48))
+   self.assertGreaterEqual(description.winfo_pixels(description.cget('wraplength')),min(preferred,description.master.master.winfo_width()-48))
   finally:
    if window:window.close()
    fixture.tearDown()
@@ -178,7 +178,7 @@ class Tests(unittest.TestCase):
    self.assertTrue(window.mini_button.winfo_ismapped())
    self.assertGreater(window.mini_button.winfo_width(),1)
    self.assertLessEqual(window.mini_button.winfo_rootx()+window.mini_button.winfo_width(),window.root.winfo_rootx()+window.root.winfo_width())
-   self.assertLessEqual(window.heading.winfo_rootx()+window.heading.winfo_width(),window.mini_button.winfo_rootx())
+   self.assertLessEqual(window.mini_button.winfo_rooty()+window.mini_button.winfo_height(),window.heading.winfo_rooty())
    tip=window.heading_tip;tip.show();window.root.update()
    self.assertIsNotNone(tip.popup)
    self.assertEqual(tip.popup.winfo_children()[0].cget('text'),name.strip())
