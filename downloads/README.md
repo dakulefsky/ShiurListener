@@ -4,14 +4,11 @@
 
 [Download plugin](shiur-player-1.5.0.otzplugin). Bundled offline model/runtime; no Python or companion installation. Keeps the five-minute minimum, checks speech/music locally before playback, and preserves saved positions. Filtering is experimental and can make mistakes. [Instructions and limitations](../player/README.md). Install as an update to נגן שיעורים in Otzaria.
 
-## Current standalone: 0.9.27
+## Current standalone: 0.9.28
 
-[Download setup](shiur-player-setup-0.9.27.exe) or choose **Check for updates** in the app. # Shiur Player 0.9.27
+[Download setup](shiur-player-setup-0.9.28.exe) or choose **Check for updates** in the app. # Shiur Player 0.9.28
 
-- The recording library, playback controls, and mini player now follow the suite's shared design.
-- New profiles open in Hebrew. Choose English under Settings & backup → Language, then reopen the app. Existing profiles keep their saved language.
-- Library search matches Hebrew with or without niqqud and recognizes common punctuation variants.
-- Offline speech enhancement keeps the processed audio aligned with the original and preserves the recording's full length. Previously enhanced copies still play. Enhance a recording again to use the updated processing. Existing listening positions are preserved. Windows and Linux desktop checks and the actual packaged Windows installer pass.
+The existing Shiur Player symbol now uses navy and bright blue in the app, on the Windows taskbar, and on desktop and Start menu shortcuts. Existing listening positions are preserved. Windows and Linux desktop checks and the actual packaged Windows installer pass.
 
 ## Standalone: 0.8.1
 
