@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Local shiur audio engine. No server, browser, plugin or pairing process."""
+from language import DEFAULT_LANGUAGE
 import ctypes, ctypes.util, functools, json, math, os, pathlib, secrets, sys, threading, time
 EXTENSIONS={'.mp3','.m4a','.m4b','.wav','.ogg','.oga','.opus','.flac','.aac','.aiff','.aif','.wma'}
 
@@ -75,7 +76,7 @@ class Player:
     def __init__(self,root,data_dir,backend):
         self.root=pathlib.Path(root).resolve() if root else None;self.data_dir=pathlib.Path(data_dir);self.data_dir.mkdir(parents=True,exist_ok=True)
         self.file=self.data_dir/'state.json';self.lock=threading.RLock();self.scan_lock=threading.Lock();self.backend=backend;self.error='';self.pending=None;self.was_playing=False
-        self.saved={'tracks':{},'currentId':None,'queue':[],'autoNext':False,'speed':1,'volume':1,'audioEnhancement':{'bass':0,'body':0,'clarity':0,'treble':0},'speechEnhancementEnabled':False,'speechEnhancementStrength':20,'skipSeconds':15,'folders':[],'language':'en'}
+        self.saved={'tracks':{},'currentId':None,'queue':[],'autoNext':False,'speed':1,'volume':1,'audioEnhancement':{'bass':0,'body':0,'clarity':0,'treble':0},'speechEnhancementEnabled':False,'speechEnhancementStrength':20,'skipSeconds':15,'folders':[],'language':DEFAULT_LANGUAGE}
         if self.file.exists():
             from profile_backup import FORMAT,_read,_validate
             try:
@@ -199,7 +200,7 @@ class Player:
         if self.pending:raw={**raw,'position':self.pending['position'],'duration':raw['duration'] or progress.get('duration',0),'status':'loading','playRequested':self.pending['autoplay']}
         if not self.active:raw={'position':progress.get('position',0),'duration':progress.get('duration',0),'status':'paused'}
         if self.sleep_paused and raw['status']=='ended':raw={**raw,'status':'paused'}
-        return {**raw,'currentId':ident,'speed':self.saved['speed'],'volume':self.saved['volume'],'autoNext':self.saved['autoNext'],'queue':self.saved['queue'],'error':self.error,'skipSeconds':self.saved['skipSeconds'],'folders':self.saved['folders'],'hotkeys':self.hotkey_status,'sleepMinutes':self.sleep_minutes,'sleepAtEnd':self.sleep_at_end,'loopA':self.loop_a,'loopB':self.loop_b,'sleepRemaining':max(0,int(self.sleep_deadline-time.monotonic()+.999)) if self.sleep_deadline else 0,'floatingAvailable':bool(self.floating_bar and self.floating_bar.hwnd),'floatingStatus':self.floating_bar.status if self.floating_bar else '', 'loaded':self.active is not None,'libraryCount':len(self.tracks),'folderName':self.root.name if self.root else '', 'hasFolder':self.root is not None,'libraryRevision':self.library_revision,'language':self.saved.get('language','en')}
+        return {**raw,'currentId':ident,'speed':self.saved['speed'],'volume':self.saved['volume'],'autoNext':self.saved['autoNext'],'queue':self.saved['queue'],'error':self.error,'skipSeconds':self.saved['skipSeconds'],'folders':self.saved['folders'],'hotkeys':self.hotkey_status,'sleepMinutes':self.sleep_minutes,'sleepAtEnd':self.sleep_at_end,'loopA':self.loop_a,'loopB':self.loop_b,'sleepRemaining':max(0,int(self.sleep_deadline-time.monotonic()+.999)) if self.sleep_deadline else 0,'floatingAvailable':bool(self.floating_bar and self.floating_bar.hwnd),'floatingStatus':self.floating_bar.status if self.floating_bar else '', 'loaded':self.active is not None,'libraryCount':len(self.tracks),'folderName':self.root.name if self.root else '', 'hasFolder':self.root is not None,'libraryRevision':self.library_revision,'language':self.saved.get('language',DEFAULT_LANGUAGE)}
     @synchronized
     def library(self):return [{**t,**self.saved['tracks'].get(t['id'],{})} for t in self.tracks]
     @synchronized
@@ -269,7 +270,13 @@ class Player:
                 return self.snapshot()
             if op=='language':
                 if data.get('value') not in ('he','en'):raise ValueError('Choose Hebrew or English.')
-                self.saved['language']=data['value'];self.persist();return self.snapshot()
+                previous=self.saved['language']
+                self.saved['language']=data['value']
+                try:self.persist()
+                except OSError:
+                    self.saved['language']=previous
+                    raise
+                return self.snapshot()
             if op=='toggle':
                 raw=self.backend.state() if self.active else {'status':'paused'}
                 op='pause' if (self.pending and self.pending['autoplay']) or (not self.pending and raw['status']=='playing') else 'play'
