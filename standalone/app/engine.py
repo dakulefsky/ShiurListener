@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Local shiur audio engine. No server, browser, plugin or pairing process."""
 from language import DEFAULT_LANGUAGE
+from speech_enhancement import CACHE_VERSION, MODEL_VERSION
 import ctypes, ctypes.util, functools, json, math, os, pathlib, secrets, sys, threading, time
 EXTENSIONS={'.mp3','.m4a','.m4b','.wav','.ogg','.oga','.opus','.flac','.aac','.aiff','.aif','.wma'}
 
@@ -134,14 +135,20 @@ class Player:
             self.root=selected.resolve()
             if self.root.is_dir():self.scan(self.root)
             else:self.error='The recordings folder is missing or disconnected. Reconnect it, then click Refresh.'
-    def speech_cache_path(self,ident,strength=None):
+    def speech_cache_path(self,ident,strength=None,*,allow_legacy=False):
         source=self.paths.get(ident)
         if source is None:return None
         try:stat=source.stat()
         except OSError:return None
         if strength is None:strength=self.saved.get('speechEnhancementStrength',20)
         strength=max(10,min(60,int(round(float(strength)))))
-        return self.data_dir/'speech-cache'/f'{ident}-{stat.st_size}-{stat.st_mtime_ns}-hush-v1.0.0-s{strength}.wav'
+        cache=self.data_dir/'speech-cache'
+        prefix=f'{ident}-{stat.st_size}-{stat.st_mtime_ns}'
+        current=cache/f'{prefix}-{CACHE_VERSION}-s{strength}.wav'
+        if allow_legacy and not current.is_file():
+            previous=cache/f'{prefix}-{MODEL_VERSION}-s{strength}.wav'
+            if previous.is_file():return previous
+        return current
     def scan(self,root=None):
         # Serialize manual and background scans without holding the playback lock
         # while traversing the filesystem.
@@ -230,7 +237,7 @@ class Player:
         try:
             source=self.paths[ident]
             if self.saved.get('speechEnhancementEnabled'):
-                enhanced=self.speech_cache_path(ident)
+                enhanced=self.speech_cache_path(ident,allow_legacy=True)
                 if enhanced and enhanced.is_file():source=enhanced
             self.backend.load(source);self.active=ident
             self.pending={'position':start,'autoplay':autoplay,'started':time.monotonic()}
