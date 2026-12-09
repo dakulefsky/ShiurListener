@@ -11,6 +11,11 @@ import time
 import wave
 
 MODEL_VERSION = "hush-v1.0.0"
+CACHE_VERSION = f"{MODEL_VERSION}-aligned"
+# The pinned 16 kHz model uses a 320-sample FFT and a 160-sample hop.
+# Its streaming output trails the input by one hop (10 ms).
+_MODEL_HOP = 160
+_ORIGINAL_MIX = 0.10
 
 
 class EnhancementCancelled(Exception):
@@ -110,6 +115,15 @@ def _bind(lib, name, result, args):
     return function
 
 
+def _blend_sample(original, enhanced):
+    """Keep a little original speech and fall back to it for invalid model output."""
+    if not math.isfinite(enhanced):
+        return original
+    wet = max(-1.0, min(1.0, enhanced)) * 32768
+    mixed = round(wet * (1 - _ORIGINAL_MIX) + original * _ORIGINAL_MIX)
+    return max(-32768, min(32767, mixed))
+
+
 def _process_wav(source_path, output_path, library_path, model_path, cancel, progress, strength_db=20.0, timings=None):
     if not _is_supported_wav(source_path):
         raise ValueError("Speech engine input must be uncompressed 16-bit mono 16 kHz WAV.")
@@ -136,7 +150,7 @@ def _process_wav(source_path, output_path, library_path, model_path, cancel, pro
         if not session:
             raise RuntimeError("The offline speech processor could not start.")
         frame_length = int(lib.weya_nc_get_frame_length(session))
-        if not 0 < frame_length <= 4096:
+        if frame_length != _MODEL_HOP:
             raise RuntimeError("The speech processor returned an unsupported frame size.")
         input_buffer = (ctypes.c_float * frame_length)()
         output_buffer = (ctypes.c_float * frame_length)()
@@ -155,42 +169,45 @@ def _process_wav(source_path, output_path, library_path, model_path, cancel, pro
                 dst.setnchannels(1)
                 dst.setsampwidth(2)
                 dst.setframerate(16000)
+                frame_bytes = frame_length * 2
                 done = 0
-                while done < total:
+                previous_samples = array.array("h")
+                # The final silent input frame drains the last real samples.
+                # Keep a single input frame so the original and cleaned audio
+                # are mixed at the same position without buffering the file.
+                for offset in range(0, total + frame_length, frame_length):
                     _check_cancel(cancel)
-                    raw = src.readframes(frame_length)
+                    valid = min(frame_length, max(0, total - offset))
+                    raw = src.readframes(valid) if valid else b""
+                    if len(raw) != valid * 2:
+                        raise ValueError("This recording ends before the WAV header's declared duration.")
                     samples = array.array("h")
-                    samples.frombytes(raw)
+                    samples.frombytes(raw.ljust(frame_bytes, b"\x00"))
                     if sys.byteorder != "little":
                         samples.byteswap()
-                    valid = len(samples)
-                    if not valid:
-                        break
-                    samples.extend([0] * (frame_length - valid))
                     frame_started = time.perf_counter()
-                    # Convert to native float storage once, then copy the whole
-                    # frame into ctypes in one operation. Per-sample ctypes
-                    # assignments were expensive on long shiurim.
                     floats = array.array("f", (sample / 32768.0 for sample in samples))
                     if floats.itemsize != ctypes.sizeof(ctypes.c_float):
                         raise RuntimeError("This system does not support the expected 32-bit float audio buffer.")
                     ctypes.memmove(input_buffer, floats.buffer_info()[0], frame_length * ctypes.sizeof(ctypes.c_float))
                     lib.weya_nc_process_frame(session, input_buffer, output_buffer)
-                    # Build the PCM output buffer in one pass while preserving
-                    # finite-value handling, clipping, rounding, and output format.
+
                     cleaned = array.array("h", (
-                        max(-32768, min(32767, round(max(-1.0, min(1.0, float(value) if math.isfinite(value) else 0.0)) * 32768)))
-                        for value in output_buffer[:valid]
+                        _blend_sample(original, enhanced)
+                        for original, enhanced in zip(previous_samples, output_buffer)
                     ))
-                    if sys.byteorder != "little":
-                        cleaned.byteswap()
+                    previous_samples = samples[:valid]
                     if timings is not None:
                         timings["denoising_frame_seconds"] = timings.get("denoising_frame_seconds", 0.0) + time.perf_counter() - frame_started
+                    if not cleaned:
+                        continue
+                    if sys.byteorder != "little":
+                        cleaned.byteswap()
                     write_started = time.perf_counter()
                     dst.writeframesraw(cleaned.tobytes())
                     if timings is not None:
                         timings["output_write_seconds"] = timings.get("output_write_seconds", 0.0) + time.perf_counter() - write_started
-                    done += valid
+                    done += len(cleaned)
                     report(10 + round(85 * done / total))
         report(98)
     finally:
