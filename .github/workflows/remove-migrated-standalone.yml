@@ -1,0 +1,26 @@
+name: Remove migrated standalone source
+on:
+  push:
+    branches: [separate-standalone-source]
+    paths: ['.github/workflows/remove-migrated-standalone.yml']
+permissions:
+  contents: write
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the copy before removing the duplicate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/dakulefsky/ShiurPlayer.git "$RUNNER_TEMP/standalone"
+          for folder in app tests; do
+            original=$(git rev-parse "HEAD:standalone/$folder")
+            moved=$(git -C "$RUNNER_TEMP/standalone" rev-parse "HEAD:standalone/$folder")
+            test "$original" = "$moved"
+          done
+          git rm -r standalone
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Remove the duplicate standalone source after migration'
+          git push origin HEAD:separate-standalone-source
