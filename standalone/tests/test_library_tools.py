@@ -24,6 +24,23 @@ class LibraryToolsTests(unittest.TestCase):
   self.library.query='shiur';self.library.view='unplayed';self.assertEqual([t['id'] for t in self.library.tracks()],[ten])
   self.library.view='finished';self.assertEqual([t['id'] for t in self.library.tracks()],[two])
   self.library.view='continue';self.assertEqual([t['id'] for t in self.library.tracks()],[one])
+ def test_hebrew_search_matches_niqqud_and_punctuation_in_names_and_folders(self):
+  source=self.audio/'סֵדֶר מוֹעֵד'
+  source.mkdir()
+  title='שִׁיעוּר־דַּף כ״ג.mp3'
+  (source/title).write_bytes(b'fake')
+  (source/'שיעור שבת.mp3').write_bytes(b'fake')
+  self.player.scan()
+  for query in ('מועד שיעור-דף כ"ג', 'סדר כ”ג', 'שִׁיעוּר־דַּף'):
+   with self.subTest(query=query):
+    self.library.query=query
+    self.assertEqual([track['name'] for track in self.library.tracks()],[title])
+ def test_hebrew_search_matches_geresh_without_changing_displayed_name(self):
+  title='פָּרָשָׁה ב׳.mp3'
+  (self.audio/title).write_bytes(b'fake')
+  self.player.scan()
+  self.library.query="פרשה ב'"
+  self.assertEqual([track['name'] for track in self.library.tracks()],[title])
  def test_favorites_survive_reopen_without_changing_positions(self):
   one,two=[self.ids[f'Shiur {n}.mp3'] for n in (1,2)]
   self.player.saved['tracks'][one]={'position':65.432,'duration':120,'completed':False}
