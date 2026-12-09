@@ -1,3 +1,5 @@
+> **Standalone development moved to [dakulefsky/ShiurPlayer](https://github.com/dakulefsky/ShiurPlayer).** This copy supports the existing release channel. [Current Windows installer and release notes](https://github.com/dakulefsky/ShiurListener/releases/tag/standalone-v0.9.27).
+
 # Shiur Player 0.9.23
 
 An English-only local Windows x64 desktop player with a light interface, rounded controls, violet accents and a dedicated Now Playing panel. The complete portable ZIP includes Python, Tk, VLC and the optional offline speech-enhancement runtime/model; users install none separately. No Otzaria, pairing code, browser or cloud audio service.
