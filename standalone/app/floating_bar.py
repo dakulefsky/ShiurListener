@@ -1,5 +1,6 @@
 """Compact, resizable Win32 transport; only changed controls are repainted."""
 import ctypes,sys,threading,pathlib,time
+from language import DEFAULT_LANGUAGE, translate as localized
 from suite_theme import ACCENT, DISABLED, INK, PANEL, RADIUS, SELECTION, WINDOWS_FONT, mini_player_theme
 
 MIN_SIZE=(250,112)
@@ -9,17 +10,18 @@ COLLAPSED_SIZE=(164,56)
 COLLAPSED_MIN_SIZE=(140,52)
 HOVER_SIZE=(260,56)
 
-def display(state,tracks):
+def display(state,tracks,language='en'):
  track=next((t for t in tracks if t['id']==state['currentId']),None)
- title=track['name'] if track else 'Choose a recordings folder'
+ title=track['name'] if track else localized(language,'Choose a recordings folder')
  n=state.get('skipSeconds',15)
  return title,('Pause' if state['status']=='playing' or state.get('playRequested') else 'Play'),f'−{n}',f'+{n}'
 
-def timing(state,include_speed=True):
+def timing(state,include_speed=True,language='en'):
  def fmt(value):
   value=max(0,int(value));return f'{value//3600}:{value%3600//60:02}:{value%60:02}' if value>=3600 else f'{value//60}:{value%60:02}'
  position=state.get('position',0);duration=state.get('duration',0)
- text=f"{fmt(position)}  ·  {fmt(max(0,duration-position))} left" if duration else fmt(position)
+ remaining=localized(language,'{time} left',time=fmt(max(0,duration-position)))
+ text=f'{fmt(position)}  ·  {remaining}' if duration else fmt(position)
  return text+(f"  ·  {state.get('speed',1):g}×" if include_speed else '')
 
 def color(value,fallback):
@@ -81,7 +83,7 @@ class HoverIntent:
   return self.open
 
 class FloatingBar:
- def __init__(self,player):self.player=player;self.thread=None;self.hwnd=None;self.ready=threading.Event();self.status='';self.post=None
+ def __init__(self,player):self.player=player;self.language=player.saved.get('language',DEFAULT_LANGUAGE);self.thread=None;self.hwnd=None;self.ready=threading.Event();self.status='';self.post=None
  def start(self):
   if sys.platform!='win32':self.status='Floating desktop bar is available on Windows.';return
   self.thread=threading.Thread(target=self._run_guarded,name='shiur-floating-bar',daemon=True);self.thread.start();self.ready.wait(3)
@@ -242,13 +244,13 @@ class FloatingBar:
    rect=w.RECT();clientrect(controls[107],ctypes.byref(rect))
    progress=(rect.right,rect.bottom,round(max(0,rect.right)*progress_ratio),enabled[107])
    if last_progress!=progress:invalidate(controls[107],None,False);last_progress=progress
-   title,play,back,forward=display(state,tracks)
-   values={100:title,102:play,101:back,103:forward,104:timing(state,False),105:'Open',106:f"{state.get('speed',1):g}x",108:'↗' if collapsed else '−'}
+   title,play,back,forward=display(state,tracks,self.language)
+   values={100:title,102:play,101:back,103:forward,104:timing(state,False,self.language),105:'Open',106:f"{state.get('speed',1):g}x",108:'↗' if collapsed else '−'}
    for ident,text in values.items():
     if texts.get(ident)!=text:
      texts[ident]=text
      if ident in labels:labels[ident]=text
-     settext(controls[ident],text)
+     settext(controls[ident],localized(self.language,text) if ident in labels else text)
   def proc(hwnd,msg,wp,lp):
    nonlocal visible,collapsed,expanded_size,hovered,sizing,hover_origin
    try:
@@ -396,7 +398,7 @@ class FloatingBar:
        linefrom(item.dc,cx-3,cy-5,None);lineto(item.dc,cx+5,cy-5);lineto(item.dc,cx+5,cy+3)
       select(item.dc,oldp);select(item.dc,oldb);delete(iconpen);delete(iconbrush)
       return 1
-     old=select(item.dc,font);drawtext(item.dc,labels.get(item.id,''),-1,ctypes.byref(item.rect),0x25);select(item.dc,old);return 1
+     old=select(item.dc,font);drawtext(item.dc,localized(self.language,labels.get(item.id,'')),-1,ctypes.byref(item.rect),0x25);select(item.dc,old);return 1
    except Exception as e:
     with self.player.lock:self.player.error=str(e)
     return 0
@@ -423,9 +425,9 @@ class FloatingBar:
    if not self.hwnd:raise OSError(ctypes.get_last_error(),'Could not create floating bar.')
    for ident in (100,104):controls[ident]=create(0,'STATIC','',0x50004000,0,0,1,1,self.hwnd,ident,instance,None)
    # SS_OWNERDRAW | SS_NOTIFY: clickable, without claiming a keyboard tab stop.
-   controls[107]=create(0,'STATIC','Seek position',0x5000010D,0,0,1,1,self.hwnd,107,instance,None)
-   controls[110]=create(0,'STATIC','Scrub position',0x5000010D,0,0,1,1,self.hwnd,110,instance,None)
-   for ident,text in labels.items():controls[ident]=create(0,'BUTTON',text,0x5001000B,0,0,1,1,self.hwnd,ident,instance,None)
+   controls[107]=create(0,'STATIC',localized(self.language,'Seek position'),0x5000010D,0,0,1,1,self.hwnd,107,instance,None)
+   controls[110]=create(0,'STATIC',localized(self.language,'Scrub position'),0x5000010D,0,0,1,1,self.hwnd,110,instance,None)
+   for ident,text in labels.items():controls[ident]=create(0,'BUTTON',localized(self.language,text),0x5001000B,0,0,1,1,self.hwnd,ident,instance,None)
    if not all(controls.values()):raise RuntimeError('Could not create floating controls.')
    for handle in controls.values():send(handle,0x0030,font,1)
    resize();update();timer(self.hwnd,1,100,None);show(self.hwnd,4 if visible else 0);self.status='ready';self.ready.set()
