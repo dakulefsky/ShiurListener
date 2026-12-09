@@ -1,5 +1,6 @@
 """Compact, resizable Win32 transport; only changed controls are repainted."""
 import ctypes,sys,threading,pathlib,time
+from suite_theme import ACCENT, DISABLED, INK, PANEL, RADIUS, SELECTION, WINDOWS_FONT, mini_player_theme
 
 MIN_SIZE=(250,112)
 FRAMELESS_STYLE=0x82040000 # popup, clip children, resize frame; no caption
@@ -146,7 +147,7 @@ class FloatingBar:
   except OSError:corner=None
   addfont=bind(gdi,'AddFontResourceExW',ctypes.c_int,[w.LPCWSTR,w.DWORD,w.LPVOID]);removefont=bind(gdi,'RemoveFontResourceExW',w.BOOL,[w.LPCWSTR,w.DWORD,w.LPVOID])
   fontpath=pathlib.Path(__file__).resolve().parent/'assets/Rubik.ttf';fontloaded=bool(fontpath.exists() and addfont(str(fontpath),0x10,None))
-  current_family='Rubik' if fontloaded else 'Segoe UI'
+  current_family=WINDOWS_FONT
   controls={};labels={101:'−15',102:'Play',103:'+15',105:'Open',106:'1x',108:'−',109:'Close mini player'};palette={};resources=[];font=None
   progress_ratio=0.;last_progress=None;hot_control=None
   texts={};enabled={};visible=self.player.saved.get('floatingVisible',False)
@@ -194,7 +195,7 @@ class FloatingBar:
    last_progress=None
   def update():
    nonlocal palette,font,current_family,progress_ratio,last_progress,hot_control,seek_hovered
-   with self.player.lock:state=self.player.snapshot();tracks=self.player.tracks;desired_palette=dict(self.player.saved.get('floatingTheme',{}))
+   with self.player.lock:state=self.player.snapshot();tracks=self.player.tracks;desired_palette=mini_player_theme(self.player.saved.get('floatingTheme',{}))
    next_hot=None
    if visible:
     point=w.POINT()
@@ -220,7 +221,7 @@ class FloatingBar:
     for ident in (hot_control,next_hot):
      if ident in controls:invalidate(controls[ident],None,False)
     hot_control=next_hot
-   desired=desired_palette.get('fontFamily') or ('Rubik' if fontloaded else 'Segoe UI')
+   desired=desired_palette['fontFamily']
    if desired!=current_family:
     replacement=fontfn(-16,0,0,0,500,0,0,0,1,0,0,5,0,desired)
     if replacement:
@@ -228,7 +229,7 @@ class FloatingBar:
      for handle in controls.values():send(handle,0x0030,font,1)
      if old:delete(old)
    if not resources or desired_palette!=palette:
-    palette=desired_palette;background=brush(color(palette.get('surface'),'#F7F7FA'))
+    palette=desired_palette;background=brush(color(palette.get('surface'),PANEL))
     if resources:delete(resources.pop())
     resources.append(background)
     if self.hwnd:invalidate(self.hwnd,None,False)
@@ -342,7 +343,7 @@ class FloatingBar:
      if resources:fill(wp,ctypes.byref(rect),resources[0])
      return 1
     if msg==0x0138:
-     setbg(wp,1);setcolor(wp,color(palette.get('onSurface'),'#242332'));return resources[0] if resources else 0
+     setbg(wp,1);setcolor(wp,color(palette.get('onSurface'),INK));return resources[0] if resources else 0
     if msg==0x002B:
      item=ctypes.cast(lp,ctypes.POINTER(DRAWITEM)).contents;primary=item.id==102
      if item.id in (107,110):
@@ -350,29 +351,29 @@ class FloatingBar:
       middle=(item.rect.top+item.rect.bottom)//2
       thickness=4 if item.id==110 else 2
       track=w.RECT(item.rect.left+2,middle-thickness//2,item.rect.right-2,middle+(thickness+1)//2)
-      background=brush(color(palette.get('surfaceContainer'),'#E9EAF0'));fill(item.dc,ctypes.byref(track),background);delete(background)
+      background=brush(color(palette.get('surfaceContainer'),SELECTION));fill(item.dc,ctypes.byref(track),background);delete(background)
       track_width=max(0,track.right-track.left)
       if progress_ratio>0:
        track.right=track.left+round(track_width*progress_ratio)
-       foreground=brush(color(palette.get('primary'),'#6558D3'));fill(item.dc,ctypes.byref(track),foreground);delete(foreground)
+       foreground=brush(color(palette.get('primary'),ACCENT));fill(item.dc,ctypes.byref(track),foreground);delete(foreground)
       if item.id==110:
        center=item.rect.left+2+round(track_width*progress_ratio)
-       thumb_color=color(palette.get('primary'),'#6558D3');thumb=brush(thumb_color);pen=penfn(0,1,thumb_color);oldb=select(item.dc,thumb);oldp=select(item.dc,pen)
+       thumb_color=color(palette.get('primary'),ACCENT);thumb=brush(thumb_color);pen=penfn(0,1,thumb_color);oldb=select(item.dc,thumb);oldp=select(item.dc,pen)
        roundrect(item.dc,center-4,middle-7,center+4,middle+7,8,8)
        select(item.dc,oldp);select(item.dc,oldb);delete(pen);delete(thumb)
       return 1
      active=item.id==hot_control or bool(item.state&1)
-     shade=color(palette.get('primary') if primary else palette.get('surfaceContainer' if active else 'surface'),'#6558D3' if primary else '#E9EAF0' if active else '#F7F7FA')
+     shade=color(palette.get('primary') if primary else palette.get('surfaceContainer' if active else 'surface'),ACCENT if primary else SELECTION if active else PANEL)
      if resources:fill(item.dc,ctypes.byref(item.rect),resources[0])
      fill_hex=f'#{shade&255:02x}{(shade>>8)&255:02x}{(shade>>16)&255:02x}'
      width=item.rect.right-item.rect.left;height=item.rect.bottom-item.rect.top
-     painted=smooth.draw(item.dc,item.rect.left+1,item.rect.top+1,max(1,width-2),max(1,height-2),rounded_png(max(1,width-2),max(1,height-2),12,fill_hex))
+     painted=smooth.draw(item.dc,item.rect.left+1,item.rect.top+1,max(1,width-2),max(1,height-2),rounded_png(max(1,width-2),max(1,height-2),RADIUS,fill_hex))
      if not painted:
       b=brush(shade);pen=penfn(0,1,shade);oldbrush=select(item.dc,b);oldpen=select(item.dc,pen)
-      roundrect(item.dc,item.rect.left+1,item.rect.top+1,item.rect.right-1,item.rect.bottom-1,24,24)
+      roundrect(item.dc,item.rect.left+1,item.rect.top+1,item.rect.right-1,item.rect.bottom-1,2*RADIUS,2*RADIUS)
       select(item.dc,oldpen);select(item.dc,oldbrush);delete(pen);delete(b)
-     ink=color(palette.get('onPrimary') if primary else palette.get('onSurface'),'#FFFFFF' if primary else '#242332')
-     if item.state&4:ink=color('#A7A5B5','#A7A5B5')
+     ink=color(palette.get('onPrimary') if primary else palette.get('onSurface'),PANEL if primary else INK)
+     if item.state&4:ink=color(DISABLED,DISABLED)
      setcolor(item.dc,ink);setbg(item.dc,1)
      if item.id in (102,105,108,109):
       cx=(item.rect.left+item.rect.right)//2;cy=(item.rect.top+item.rect.bottom)//2
