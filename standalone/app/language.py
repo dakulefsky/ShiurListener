@@ -237,6 +237,7 @@ _HEBREW = {
     'Enhancing locally… {value}%': 'משפר את השמע במחשב… {value}%',
     'Cancelling…': 'מבטל…',
     'Cancelled. The original recording is unchanged.': 'העיבוד בוטל. ההקלטה המקורית נשמרה.',
+    "This recording ends before the WAV header's declared duration.": 'ההקלטה מסתיימת מוקדם מהמשך המוצהר בכותרת קובץ ה־WAV.',
     'Enhancement failed. Your original is unchanged.': 'שיפור השמע נכשל. ההקלטה המקורית נשמרה.',
     'Try again': 'ניסיון חוזר',
     'An enhancement is already running. Cancel or wait for it to finish.': 'שיפור שמע כבר פועל. אפשר לבטל אותו או להמתין לסיום.',
