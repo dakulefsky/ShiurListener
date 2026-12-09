@@ -172,6 +172,7 @@ def main():
             assert rms(processed) > 0.001, f"output unexpectedly silent at strength {strength}"
             output_snr = snr_db(clean, processed)
             aligned_clean, aligned_processed, lag = align_for_diagnostic(clean, processed)
+            assert lag == 0, f"strength {strength}: enhanced audio still lags by {lag} samples"
             if lag < 0:
                 aligned_noisy = noisy[-lag:]
             elif lag > 0:
@@ -196,9 +197,7 @@ def main():
             f"by at least 0.5 dB (best gain {best_gain:.2f} dB)."
         )
 
-        # Measure a milder 10 dB input-noise condition too. This is
-        # diagnostic rather than a pass/fail improvement gate: when a recording
-        # is already fairly clean, denoising artifacts can outweigh noise removal.
+        # Guard against overprocessing mildly noisy speech at each tested strength.
         mild_source = root / "human-speech-mild-noise.wav"
         rng = random.Random(20261031)
         raw_mild_noise = [rng.gauss(0, 1) for _ in clean]
@@ -224,6 +223,9 @@ def main():
             )
             aligned_input_snr = snr_db(aligned_clean, aligned_noisy)
             aligned_output_snr = snr_db(aligned_clean, aligned_processed)
+            assert aligned_output_snr - aligned_input_snr >= 0.5, (
+                f"mild-noise strength {strength}: expected at least 0.5 dB SNR improvement"
+            )
             print(
                 f"MILD_NOISE strength={strength} elapsed={elapsed:.2f}s "
                 f"input_snr={mild_input_snr:.2f}dB aligned_input_snr={aligned_input_snr:.2f}dB "
