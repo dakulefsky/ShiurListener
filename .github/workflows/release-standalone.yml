@@ -1,9 +1,11 @@
 name: Release standalone player
 on:
-  push:
-    branches: [main]
-    paths: ['standalone/app/version.py', 'standalone/build/release.py']
   workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Full commit SHA at the tip of dakulefsky/ShiurPlayer main
+        required: true
+        type: string
 env:
   PYTHONUTF8: '1'
 permissions:
@@ -13,6 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -20,11 +23,23 @@ jobs:
         with:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /standalone/
+            /.github/scripts/
             /.github/workflows/
             /downloads/SHA256SUMS.txt
             /downloads/standalone-latest.json
             /downloads/README.md
+      - name: Load standalone source from its dedicated repository
+        shell: pwsh
+        env:
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          if ($env:SOURCE_COMMIT -notmatch '^[0-9a-f]{40}$') { throw 'Provide a full source commit SHA.' }
+          $source = Join-Path $env:RUNNER_TEMP 'shiur-player-source'
+          git clone --depth 1 --branch main https://github.com/dakulefsky/ShiurPlayer.git $source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $actual = git -C $source rev-parse HEAD
+          if ($actual -ne $env:SOURCE_COMMIT) { throw "Source main is at $actual. Verify the intended release commit." }
+          Copy-Item -Recurse (Join-Path $source 'standalone') .
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -41,7 +56,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - name: Stage candidate without changing the public update channel
-        run: python standalone/build/release.py stage
+        run: python .github/scripts/publish_standalone.py stage
       - name: Verify actual setup, startup, shortcut, duplicate guard, repair and retained positions
         shell: pwsh
         run: |
@@ -49,7 +64,7 @@ jobs:
           python standalone/tests/test_windows_installation.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publish verified installer and update channel
-        run: python standalone/build/release.py publish
+        run: python .github/scripts/publish_standalone.py publish
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
