@@ -23,7 +23,7 @@
 
 ## Standalone: 0.7.0
 
-Download **[shiur-player-setup-0.7.0.exe](shiur-player-setup-0.7.0.exe)** or click **Check for updates** in standalone 0.6.0. No extraction. New full-width library, permanent playback dock, Favorites, queue editing, section repeat, sleep presets, profile backups and clickable mini-player progress. Existing standalone positions carry over. [Full guide](../standalone/README.md). Earlier variants below are retained for reference. Actual Windows setup/rendering and speaker output remain unverified here.
+Download **[shiur-player-setup-0.7.0.exe](shiur-player-setup-0.7.0.exe)** or click **Check for updates** in standalone 0.6.0. No extraction. New full-width library, permanent playback dock, Favorites, queue editing, section repeat, sleep presets, profile backups and clickable mini-player progress. Existing standalone positions carry over. [Full guide](https://github.com/dakulefsky/ShiurPlayer/blob/main/standalone/README.md). Earlier variants below are retained for reference. Actual Windows setup/rendering and speaker output remain unverified here.
 
 The current plugin-only build is **1.4.0**. Install `shiur-player-1.4.0.otzplugin` in Otzaria as an update, keep its existing data and restart Otzaria. Add a local recording or folder, wait for it to load, and press Play. No companion installation is required.
 
@@ -49,11 +49,11 @@ Use **sidekick-windows-x64-1.1.0.zip**. It includes a console-free GUI launcher 
 
 ## Standalone Windows app 0.1.0 — previous build
 
-Download **shiur-player-windows-x64-0.1.0.zip** for the English-only standalone desktop player. Extract the complete ZIP and open **Shiur Player.exe**. Choose a recordings folder once; after a restart, open the app and press Play. No Otzaria, plugin, pairing code or connection service is needed. A separate standalone profile leaves earlier Inside/Sidekick data untouched. The native Windows interface remains unverified on a real Windows desktop; see [the guide](../standalone/README.md).
+Download **shiur-player-windows-x64-0.1.0.zip** for the English-only standalone desktop player. Extract the complete ZIP and open **Shiur Player.exe**. Choose a recordings folder once; after a restart, open the app and press Play. No Otzaria, plugin, pairing code or connection service is needed. A separate standalone profile leaves earlier Inside/Sidekick data untouched. The native Windows interface remains unverified on a real Windows desktop; see [the guide](https://github.com/dakulefsky/ShiurPlayer/blob/main/standalone/README.md).
 
 ## Standalone Windows app 0.2.0 — redesigned player
 
-Download **shiur-player-windows-x64-0.2.0.zip**. Extract everything and run **Shiur Player.exe**. The new library shows a separate resume time for every shiur, with recent-first Continue listening and a dedicated Now Playing panel. It reuses standalone 0.1.0 positions. No separate runtime installation. [Instructions](../standalone/README.md). Windows desktop execution remains unverified.
+Download **shiur-player-windows-x64-0.2.0.zip**. Extract everything and run **Shiur Player.exe**. The new library shows a separate resume time for every shiur, with recent-first Continue listening and a dedicated Now Playing panel. It reuses standalone 0.1.0 positions. No separate runtime installation. [Instructions](https://github.com/dakulefsky/ShiurPlayer/blob/main/standalone/README.md). Windows desktop execution remains unverified.
 
 ## נגן שיעורים 1.4.2 — plugin display name
 
