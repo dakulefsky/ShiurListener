@@ -6,11 +6,15 @@ import updater,profile_backup,hotkeys,speech_enhancement
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from controller import clock,natural_key
+from suite_theme import (
+ ACCENT, ACCENT_HOVER, CONTROL_HEIGHT, DESK as BG, DISABLED, ERROR, HEADER_HEIGHT,
+ INK, LINE, PANEL as PAPER, RADIUS, SCROLL_THUMB, SECONDARY as MUTED,
+ SELECTION as TINT, SUBTLE, SUITE_FONT, TOOLBAR_HEIGHT, WINDOWS_FONT,
+)
 
 TITLE='Shiur Player'
-FONT='Segoe UI' if sys.platform=='win32' else 'Helvetica'
-BG='#F3F2F7'; PAPER='#FFFFFF'; INK='#242332'; MUTED='#727080'; GREEN='#6558D3'; LINE='#E9E7F0'; SIDEBAR=BG
-TINT='#EEEBFC'; HOVER='#EAE7F4'; ERROR='#B33D50'
+FONT=WINDOWS_FONT if sys.platform=='win32' else 'Helvetica'
+SIDEBAR=PAPER
 VIEWS={'all':'All shiurim','continue':'Continue listening','unplayed':'Unplayed','finished':'Finished'}
 
 
@@ -55,7 +59,6 @@ class RoundedCard(tk.Canvas):
  def __init__(self,parent,inset=14,stretch=False,**kw):
   super().__init__(parent,bg=parent.cget('bg'),bd=0,highlightthickness=0,**kw)
   self.inset=inset;self.stretch=stretch
-  self.shadow=self.create_image(1,3,anchor='nw')
   self.surface=self.create_image(1,1,anchor='nw');self.surface_key=None
   self.body=tk.Frame(self,bg=PAPER)
   self.window=self.create_window(inset,inset,anchor='nw',window=self.body)
@@ -63,18 +66,17 @@ class RoundedCard(tk.Canvas):
   self.body.bind('<Configure>',self.content_changed)
  def content_changed(self,event=None):
   if not self.stretch:
-   wanted=self.body.winfo_reqheight()+2*self.inset+3
+   wanted=self.body.winfo_reqheight()+2*self.inset+2
    if self.winfo_reqheight()!=wanted:self.configure(height=wanted)
  def resize(self,event=None):
   width=self.winfo_width();height=self.winfo_height()
-  key=(max(1,width-2),max(1,height-5))
+  key=(max(1,width-2),max(1,height-2))
   if key!=self.surface_key:
    self.surface_key=key
-   self.shadow_image=tk.PhotoImage(master=self,data=rounded_png(*key,18,'#E4E1ED'))
-   self.surface_image=tk.PhotoImage(master=self,data=rounded_png(*key,18,PAPER,LINE))
-   self.itemconfigure(self.shadow,image=self.shadow_image);self.itemconfigure(self.surface,image=self.surface_image)
+   self.surface_image=tk.PhotoImage(master=self,data=rounded_png(*key,RADIUS,PAPER,LINE))
+   self.itemconfigure(self.surface,image=self.surface_image)
   options={'width':max(1,width-2*self.inset)}
-  if self.stretch:options['height']=max(1,height-2*self.inset-3)
+  if self.stretch:options['height']=max(1,height-2*self.inset-2)
   self.itemconfigure(self.window,**options)
 
 class SoftToggle(tk.Canvas):
@@ -96,7 +98,7 @@ class SoftToggle(tk.Canvas):
  def paint(self):
   on=self.variable.get();key=(on,self.focused)
   if key!=self.track_key:
-   self.track_key=key;self.track_image=tk.PhotoImage(master=self,data=rounded_png(40,24,12,GREEN if on else '#D8D5E2',GREEN if self.focused else ''));self.itemconfigure(self.track,image=self.track_image)
+   self.track_key=key;self.track_image=tk.PhotoImage(master=self,data=rounded_png(40,24,12,ACCENT if on else LINE,ACCENT if self.focused else ''));self.itemconfigure(self.track,image=self.track_image)
   x=23 if on else 5;self.coords(self.thumb,x,11)
  def toggle(self,event=None,keyboard=False):
   # Mouse clicks should not leave a persistent keyboard-focus ring around the switch.
@@ -108,8 +110,8 @@ class SlimScrollbar(tk.Canvas):
  def __init__(self,parent,command):
   super().__init__(parent,width=14,bg=parent.cget('bg'),highlightthickness=0,bd=0,cursor='hand2')
   self.command=command;self.first=0.;self.last=1.;self.offset=0;self.last_paint=None;self.hover=False
-  self.track=self.create_line(7,4,7,5,width=4,fill='#EAE7F0',capstyle='round')
-  self.thumb=self.create_line(7,4,7,5,width=5,fill='#BEB9CB',capstyle='round',state='hidden')
+  self.track=self.create_line(7,4,7,5,width=4,fill=LINE,capstyle='round')
+  self.thumb=self.create_line(7,4,7,5,width=5,fill=SCROLL_THUMB,capstyle='round',state='hidden')
   self.bind('<Configure>',lambda _:self.paint());self.bind('<Button-1>',self.press);self.bind('<B1-Motion>',self.drag)
   self.bind('<Enter>',lambda _:self.set_hover(True));self.bind('<Leave>',lambda _:self.set_hover(False))
  def set_hover(self,value):
@@ -120,7 +122,7 @@ class SlimScrollbar(tk.Canvas):
   if key==self.last_paint:return
   self.last_paint=key
   self.coords(self.track,7,4,7,max(5,height-4))
-  self.itemconfigure(self.thumb,state='normal' if self.last-self.first<.999 else 'hidden',fill='#8E87A5' if self.hover else '#BEB9CB')
+  self.itemconfigure(self.thumb,state='normal' if self.last-self.first<.999 else 'hidden',fill=MUTED if self.hover else SCROLL_THUMB)
   top=max(8,self.first*height);bottom=min(height-8,max(top+24,self.last*height))
   self.coords(self.thumb,7,top,7,bottom)
  def press(self,event):
@@ -134,8 +136,8 @@ class ModernScale(tk.Canvas):
   super().__init__(parent,height=26,bg=SIDEBAR if dark else PAPER,highlightthickness=0,bd=0,takefocus=1,cursor='hand2')
   self.maximum=to;self.minimum=from_;self.value=value;self.command=command;self.last_paint=None;self.focused=False
   self.track=self.create_line(8,13,9,13,fill=LINE,width=4,capstyle='round')
-  self.fill=self.create_line(8,13,9,13,fill=GREEN,width=4,capstyle='round')
-  self.dot_image=tk.PhotoImage(master=self,data=rounded_png(12,12,6,GREEN))
+  self.fill=self.create_line(8,13,9,13,fill=ACCENT,width=4,capstyle='round')
+  self.dot_image=tk.PhotoImage(master=self,data=rounded_png(12,12,6,ACCENT))
   self.dot=self.create_image(8,13,image=self.dot_image)
   self.bind('<Configure>',lambda _:self.paint());self.bind('<Button-1>',self.pointer);self.bind('<B1-Motion>',self.pointer)
   self.bind('<Left>',lambda _:self.step(-1));self.bind('<Right>',lambda _:self.step(1))
@@ -146,7 +148,7 @@ class ModernScale(tk.Canvas):
   self.paint()
  def focus(self,value):
   self.focused=value;size=18 if value else 12
-  self.dot_image=tk.PhotoImage(master=self,data=rounded_png(size,size,size/2,GREEN,TINT if value else ''));self.itemconfigure(self.dot,image=self.dot_image)
+  self.dot_image=tk.PhotoImage(master=self,data=rounded_png(size,size,size/2,ACCENT,TINT if value else ''));self.itemconfigure(self.dot,image=self.dot_image)
  def get(self):return self.value
  def set(self,value):self.value=max(self.minimum,min(self.maximum,float(value)));self.paint()
  def paint(self):
@@ -171,10 +173,10 @@ class SoftButton(tk.Canvas):
   import tkinter.font as tkfont
   self.caption=text;self.action=command;self.primary=primary;self.disabled=False;self.hover=False;self.focused=False
   self.align=kw.pop('anchor','center');characters=kw.pop('width',0)
-  self.fill_color=GREEN if primary else parent.cget('bg');self.text_color='#FFFFFF' if primary else INK
+  self.fill_color=ACCENT if primary else parent.cget('bg');self.text_color='#FFFFFF' if primary else INK
   self.typeface=tkfont.Font(family=FONT,size=10,weight='bold' if primary else 'normal')
   width=46 if text in ('Play','Pause','Prev','Next') else max(self.typeface.measure(text)+28,self.typeface.measure('0')*characters+24)
-  super().__init__(parent,width=width,height=40,bg=parent.cget('bg'),highlightthickness=0,bd=0,takefocus=1,cursor='hand2')
+  super().__init__(parent,width=width,height=CONTROL_HEIGHT,bg=parent.cget('bg'),highlightthickness=0,bd=0,takefocus=1,cursor='hand2')
   self.shape=self.create_image(1,1,anchor='nw');self.shape_key=None
   self.icon_image_item=self.create_image(0,0);self.icon_key=None
   self.word=self.create_text(14,19,text=text,font=self.typeface,fill=self.text_color,anchor='w')
@@ -211,19 +213,19 @@ class SoftButton(tk.Canvas):
  def paint(self):
   width=max(1,self.winfo_width());height=max(1,self.winfo_height())
 
-  fill=('#7568DF' if self.primary else HOVER) if self.hover and not self.disabled else self.fill_color
+  fill=(ACCENT_HOVER if self.primary else TINT) if self.hover and not self.disabled else self.fill_color
   key=(max(1,width-2),max(1,height-2),fill,self.focused)
   if key!=self.shape_key:
-   self.shape_key=key;self.shape_image=tk.PhotoImage(master=self,data=rounded_png(key[0],key[1],16,fill,GREEN if self.focused else ''))
+   self.shape_key=key;self.shape_image=tk.PhotoImage(master=self,data=rounded_png(key[0],key[1],RADIUS,fill,ACCENT if self.focused else ''))
    self.itemconfigure(self.shape,image=self.shape_image)
   self.coords(self.word,14 if self.align=='w' else width/2,height/2)
-  self.itemconfigure(self.word,text=self.caption,anchor='w' if self.align=='w' else 'center',fill='#A6A1B1' if self.disabled else self.text_color)
+  self.itemconfigure(self.word,text=self.caption,anchor='w' if self.align=='w' else 'center',fill=DISABLED if self.disabled else self.text_color)
   icon=self.caption in ('Play','Pause','Prev','Next');cx,cy=width/2,height/2
   self.itemconfigure(self.word,state='hidden' if icon else 'normal')
   for item in (self.glyph,self.bar1,self.bar2):self.itemconfigure(item,state='hidden')
   self.itemconfigure(self.icon_image_item,state='normal' if icon else 'hidden')
   if icon:
-   color='#A6A1B1' if self.disabled else self.text_color;key=(self.caption,color)
+   color=DISABLED if self.disabled else self.text_color;key=(self.caption,color)
    if key!=self.icon_key:
     self.icon_key=key;self.icon_image=tk.PhotoImage(master=self,data=icon_png(*key));self.itemconfigure(self.icon_image_item,image=self.icon_image)
    self.coords(self.icon_image_item,cx,cy)
@@ -249,7 +251,7 @@ def scrollable_dialog_content(pop):
   def fit(widget):
    if isinstance(widget,tk.Label):
     try:
-     current=int(widget.cget('wraplength'));text_value=str(widget.cget('text'))
+     current=widget.winfo_pixels(widget.cget('wraplength'));text_value=str(widget.cget('text'))
      base=getattr(widget,'_responsive_base_wraplength',None)
      # Long labels without an explicit wraplength were silently clipped in
      # narrow settings windows. Give them a responsive preferred width too.
@@ -314,7 +316,7 @@ class ModernPopupMenu:
   # Remove only this menu's global binding; do not disturb other app bindings.
   try:
    if self._outside_binding:
-    self.root._unbind(('bind','all'),'<ButtonPress-1>',self._outside_binding)
+    self.root._unbind(('bind','all','<ButtonPress-1>'),self._outside_binding)
     self._outside_binding=None
   except (tk.TclError,AttributeError):pass
  def close(self):
@@ -331,9 +333,8 @@ class PlayerWindow:
   self.player=player;self.library=library;self.shortcuts=shortcuts;self.requests=queue.SimpleQueue();self.closed=False;self.dragging=False;self.rows={};self.nav_signature=None;self.minimized=False;self.auto_bar=False;self.column_drag_blocked=False;self.update_busy=False;self.speech_job=None;self.queue_window=None;self.tools_window=None;self.last_volume=1;self.dock_collapsed=bool(player.saved.get('mainDockCollapsed',False))
   global FONT
   self.root=tk.Tk();self.root.title(TITLE);self.root.configure(bg=BG)
-  if sys.platform=='win32':
-   import tkinter.font as tkfont
-   if 'Rubik' in tkfont.families(self.root):FONT='Rubik'
+  import tkinter.font as tkfont
+  if SUITE_FONT in tkfont.families(self.root):FONT=SUITE_FONT
   screen_w,screen_h=self.root.winfo_screenwidth(),self.root.winfo_screenheight()
   self.minimum_size=(min(980,screen_w-40),min(640,screen_h-80))
   size=player.saved.get('windowSize',[1260,820])
@@ -341,14 +342,14 @@ class PlayerWindow:
   width=max(self.minimum_size[0],min(size[0],screen_w-40));height=max(self.minimum_size[1],min(size[1],screen_h-80))
   self.root.geometry(f'{width}x{height}');self.root.minsize(*self.minimum_size)
   self.root.option_add('*Font',(FONT,10));self.root.option_add('*Foreground',INK)
-  for key,value in [('*Background',BG),('*Entry.Background',PAPER),('*Entry.relief','flat'),('*Entry.highlightThickness',1),('*Entry.highlightBackground',LINE),('*Entry.highlightColor',GREEN),('*Listbox.background',PAPER),('*Listbox.selectBackground',TINT),('*Listbox.selectForeground',INK),('*Button.Background',PAPER),('*Button.relief','flat'),('*Button.borderWidth',0),('*Button.padX',16),('*Button.padY',8)]:self.root.option_add(key,value)
+  for key,value in [('*Background',BG),('*Entry.Background',PAPER),('*Entry.relief','flat'),('*Entry.highlightThickness',1),('*Entry.highlightBackground',LINE),('*Entry.highlightColor',ACCENT),('*Listbox.background',PAPER),('*Listbox.selectBackground',TINT),('*Listbox.selectForeground',INK),('*Button.Background',PAPER),('*Button.relief','flat'),('*Button.borderWidth',0),('*Button.padX',16),('*Button.padY',8)]:self.root.option_add(key,value)
   style=ttk.Style(self.root);style.theme_use('clam')
   style.configure('TCombobox',fieldbackground=PAPER,background=PAPER,bordercolor=LINE,lightcolor=PAPER,darkcolor=PAPER,arrowsize=12,padding=5)
   style.map('TCombobox',fieldbackground=[('readonly',PAPER)],background=[('readonly',PAPER)],foreground=[('readonly',INK)],selectbackground=[('readonly',PAPER)],selectforeground=[('readonly',INK)])
   style.configure('TScale',sliderlength=14,sliderthickness=14,borderwidth=0,background=PAPER,troughcolor=LINE)
   style.layout('Treeview',[('Treeview.treearea',{'sticky':'nswe'})])
-  style.configure('Treeview',background=PAPER,fieldbackground=PAPER,foreground=INK,rowheight=44,borderwidth=0,font=(FONT,11))
-  style.configure('Treeview.Heading',background=PAPER,foreground=MUTED,font=(FONT,9),padding=(8,14),relief='flat',borderwidth=0,lightcolor=BG,darkcolor=BG)
+  style.configure('Treeview',background=PAPER,fieldbackground=PAPER,foreground=INK,rowheight=TOOLBAR_HEIGHT,borderwidth=0,font=(FONT,10))
+  style.configure('Treeview.Heading',background=SUBTLE,foreground=MUTED,font=(FONT,9),padding=(8,6),relief='flat',borderwidth=0,lightcolor=BG,darkcolor=BG)
   style.map('Treeview',background=[('selected',TINT)],foreground=[('selected',INK)])
   style.configure('TScale',background=PAPER,troughcolor=LINE)
   self.player.show_window=lambda:self.requests.put('show');self.player.hide_window=lambda:self.requests.put('hide');self.player.choose_folder=lambda:self.requests.put('folder')
@@ -371,7 +372,7 @@ class PlayerWindow:
   self.label(pop,prompt,10,MUTED,wraplength=420,justify='left').pack(anchor='w',padx=24,pady=(0,12))
   card=RoundedCard(pop,inset=12,width=440);card.pack(fill='x',padx=24)
   value=tk.StringVar(value=initialvalue)
-  entry=tk.Entry(card.body,textvariable=value,relief='flat',bd=0,highlightthickness=0,bg=PAPER,fg=INK,insertbackground=GREEN,font=(FONT,12));entry.pack(fill='x',ipady=5)
+  entry=tk.Entry(card.body,textvariable=value,relief='flat',bd=0,highlightthickness=0,bg=PAPER,fg=INK,insertbackground=ACCENT,font=(FONT,12));entry.pack(fill='x',ipady=5)
   error=self.label(pop,'',9,ERROR,wraplength=420,justify='left');error.pack(fill='x',padx=24,pady=(8,0))
   def accept(event=None):
    nonlocal result
@@ -394,53 +395,56 @@ class PlayerWindow:
   if changed:widget.configure(**changed)
 
  def build(self):
-  self.dock_card=RoundedCard(self.root,inset=12);self.dock_card.pack(side='bottom',fill='x',padx=18,pady=(0,12))
-  self.dock=self.dock_card.body
-  top=tk.Frame(self.root,bg=BG);top.pack(fill='both',expand=True)
-  self.sidebar=tk.Frame(top,bg=SIDEBAR,width=232);self.sidebar.pack(side='left',fill='y');self.sidebar.pack_propagate(False)
-  brand=tk.Frame(self.sidebar,bg=SIDEBAR);brand.pack(fill='x',padx=16,pady=(30,30))
+  header=tk.Frame(self.root,bg=PAPER,height=HEADER_HEIGHT)
+  header.pack(fill='x');header.pack_propagate(False)
+  tk.Frame(self.root,bg=LINE,height=1).pack(fill='x')
   self.brand_image=tk.PhotoImage(file=str(pathlib.Path(__file__).parent/'assets/brand-mark.png'))
-  self.brand_small=self.brand_image.subsample(2,2)
-  tk.Label(brand,image=self.brand_small,bg=SIDEBAR).pack(side='left',padx=(0,8))
+  self.brand_small=self.brand_image.subsample(3,3)
   self.root.iconphoto(True,self.brand_image)
   if sys.platform=='win32':self.root.iconbitmap(default=str(pathlib.Path(__file__).parent/'assets/shiur-player.ico'))
-  self.label(brand,'Shiur Player',15,anchor='w').pack(side='left',fill='x',expand=True)
+  tk.Label(header,image=self.brand_small,bg=PAPER).pack(side='left',padx=(12,8))
+  tk.Label(header,text=TITLE,font=(FONT,11,'bold'),fg=INK,bg=PAPER).pack(side='left')
+  self.button(header,'Open audio folder…',self.choose_folder,True).pack(side='right',padx=(6,12))
+  self.mini_button=self.button(header,'Mini player',lambda:self.command('floating_toggle'));self.mini_button.pack(side='right')
+  self.update_button=self.button(header,'Check for updates',self.check_updates);self.update_button.pack(side='right',padx=(0,6))
+  self.dock_card=RoundedCard(self.root,inset=10);self.dock_card.pack(side='bottom',fill='x',padx=12,pady=(0,10))
+  self.dock=self.dock_card.body
+  top=tk.Frame(self.root,bg=BG);top.pack(fill='both',expand=True,pady=(0,8))
+  self.sidebar=tk.Frame(top,bg=SIDEBAR,width=232);self.sidebar.pack(side='left',fill='y');self.sidebar.pack_propagate(False)
+  tk.Frame(top,bg=LINE,width=1).pack(side='left',fill='y')
   bottom=tk.Frame(self.sidebar,bg=SIDEBAR);bottom.pack(side='bottom',fill='x',padx=10,pady=(6,12))
   self.folder_label=self.label(bottom,'No folder selected',9,MUTED,wraplength=170,anchor='w');self.folder_label.pack(fill='x',padx=12,pady=(6,8))
-  self.button(bottom,'Open audio folder...',self.choose_folder,anchor='w').pack(fill='x')
   self.button(bottom,'Settings & backup',self.settings,anchor='w').pack(fill='x')
-  nav_canvas=tk.Canvas(self.sidebar,bg=SIDEBAR,highlightthickness=0);nav_canvas.pack(fill='both',expand=True,padx=10)
+  nav_canvas=tk.Canvas(self.sidebar,bg=SIDEBAR,highlightthickness=0);nav_canvas.pack(fill='both',expand=True,padx=8,pady=(8,0))
   self.nav=tk.Frame(nav_canvas,bg=SIDEBAR);nav_id=nav_canvas.create_window(0,0,anchor='nw',window=self.nav)
   self.nav.bind('<Configure>',lambda _:nav_canvas.configure(scrollregion=nav_canvas.bbox('all')))
   nav_canvas.bind('<Configure>',lambda e:nav_canvas.itemconfigure(nav_id,width=e.width))
   nav_canvas.bind('<MouseWheel>',lambda e:nav_canvas.yview_scroll(-int(e.delta/120),'units'))
   self.nav_canvas=nav_canvas
-  content=tk.Frame(top,bg=BG);content.pack(side='left',fill='both',expand=True,padx=(8,24),pady=(12,8))
+  content=tk.Frame(top,bg=BG);content.pack(side='left',fill='both',expand=True,padx=12,pady=(10,0))
   title_row=tk.Frame(content,bg=BG);title_row.pack(fill='x')
-  self.heading=self.label(title_row,'All shiurim',20,anchor='w',width=1);self.heading.pack(side='left',fill='x',expand=True)
-  self.mini_button=self.button(title_row,'Mini player',lambda:self.command('floating_toggle'));self.mini_button.pack(side='right')
-  self.update_button=self.button(title_row,'Check for updates',self.check_updates);self.update_button.pack(side='right',padx=(0,6))
+  self.heading=self.label(title_row,'All shiurim',16,anchor='w',width=1);self.heading.pack(side='left',fill='x',expand=True)
   self.heading_tip=HoverTip(self.heading)
   self.subtitle=self.label(content,'0 recordings',10,MUTED,anchor='w');self.subtitle.pack(fill='x',pady=(0,8))
-  self.search_card=RoundedCard(content,inset=8);self.search_card.pack(fill='x',pady=(0,8))
+  self.search_card=RoundedCard(content,inset=3);self.search_card.pack(fill='x',pady=(0,8))
   search_row=self.search_card.body
-  self.label(search_row,'Search',10,MUTED).pack(side='left',padx=(0,12))
-  self.query=tk.StringVar();self.search=tk.Entry(search_row,textvariable=self.query,relief='flat',bg=PAPER,fg=INK,insertbackground=INK,font=(FONT,11),highlightthickness=0,bd=0);self.search.pack(side='left',fill='x',expand=True,ipady=6)
+  self.label(search_row,'Search',10,MUTED).pack(side='left',padx=(8,12))
+  self.query=tk.StringVar();self.search=tk.Entry(search_row,textvariable=self.query,relief='flat',bg=PAPER,fg=INK,insertbackground=INK,font=(FONT,10),highlightthickness=1,highlightbackground=PAPER,highlightcolor=ACCENT,bd=0);self.search.pack(side='left',fill='x',expand=True,ipady=4)
   self.query.trace_add('write',lambda *_:self.search_changed())
   self.button(search_row,'Clear',lambda:self.query.set('')).pack(side='right')
   self.button(search_row,'Refresh',lambda:self.command('rescan')).pack(side='right')
-  actions=tk.Frame(content,bg=BG);actions.pack(side='bottom',fill='x',pady=(12,0))
+  actions=tk.Frame(content,bg=BG);actions.pack(side='bottom',fill='x',pady=(8,0))
   self.resume_button=self.button(actions,'Play selected',self.resume,True);self.resume_button.pack(side='left')
   self.organize_button=self.button(actions,'Add to collection',self.add_collection);self.organize_button.pack(side='left',padx=5)
   self.button(actions,'More ···',self.more).pack(side='right')
   self.selection_info=self.label(actions,'',9,MUTED,anchor='w');self.selection_info.pack(side='left',padx=6)
-  self.library_card=RoundedCard(content,inset=8,stretch=True);self.library_card.pack(fill='both',expand=True)
+  self.library_card=RoundedCard(content,inset=3,stretch=True);self.library_card.pack(fill='both',expand=True)
   table=self.library_card.body
   self.tree=ttk.Treeview(table,columns=('name','resume','duration'),show='headings',selectmode='extended',height=4)
   for name,title,width in [('name','Recording',400),('resume','Saved place',112),('duration','Length',90)]:
    self.tree.heading(name,text=title,anchor='w' if name=='name' else 'center',command=lambda column=name:self.safe(lambda:self.sort_by(column)));self.tree.column(name,width=width,minwidth=75,stretch=name=='name',anchor='w' if name=='name' else 'center')
-  self.tree.tag_configure('current',foreground=GREEN,font=(FONT,11,'bold'))
-  self.tree.tag_configure('alternate',background='#FCFBFE')
+  self.tree.tag_configure('current',foreground=ACCENT,font=(FONT,11,'bold'))
+  self.tree.tag_configure('alternate',background=SUBTLE)
   scroll=SlimScrollbar(table,self.tree.yview);self.tree.configure(yscrollcommand=scroll.set);scroll.pack(side='right',fill='y');self.tree.pack(fill='both',expand=True)
   self.empty=self.label(table,'',14,MUTED,justify='center')
   self.tree.bind('<<TreeviewSelect>>',self.select);self.tree.bind('<Double-1>',self.double_click);self.tree.bind('<Return>',lambda _:self.safe(self.resume))
@@ -500,7 +504,7 @@ class PlayerWindow:
   self.dock_card.content_changed();self.dock_card.resize()
  def speed_menu(self):
   items=[(f'{rate:g}×'+('  ✓' if rate==self.player.saved.get('speed',1) else ''),lambda r=rate:self.safe(lambda:self.command('speed',value=r))) for rate in [.5,.75,1,1.25,1.5,1.75,2]]
-  ModernPopupMenu(self.root,self.speed_button.winfo_rootx(),self.speed_button.winfo_rooty()-250,items,width=170)
+  ModernPopupMenu(self.root,self.speed_button.winfo_rootx(),self.speed_button.winfo_rooty()-len(items)*(CONTROL_HEIGHT+2)-4,items,width=170)
 
  def check_updates(self):
   if self.update_busy:return
@@ -647,11 +651,11 @@ class PlayerWindow:
   self.label(body,'Give this collection a name and, if applicable, its maggid shiur.',10,MUTED,anchor='w').pack(fill='x',pady=(4,18))
   self.label(body,'Collection name',10,MUTED,anchor='w').pack(fill='x')
   name=tk.StringVar(value='' if creating else folder['name'])
-  name_entry=tk.Entry(body,textvariable=name,relief='flat',bg=BG,fg=INK,insertbackground=INK,font=(FONT,12),highlightthickness=1,highlightbackground=LINE,highlightcolor=GREEN)
+  name_entry=tk.Entry(body,textvariable=name,relief='flat',bg=BG,fg=INK,insertbackground=INK,font=(FONT,12),highlightthickness=1,highlightbackground=LINE,highlightcolor=ACCENT)
   name_entry.pack(fill='x',ipady=8,pady=(5,14))
   self.label(body,'Maggid shiur / Speaker (optional)',10,MUTED,anchor='w').pack(fill='x')
   speaker=tk.StringVar(value='' if creating else folder.get('speaker',''))
-  speaker_entry=tk.Entry(body,textvariable=speaker,relief='flat',bg=BG,fg=INK,insertbackground=INK,font=(FONT,12),highlightthickness=1,highlightbackground=LINE,highlightcolor=GREEN)
+  speaker_entry=tk.Entry(body,textvariable=speaker,relief='flat',bg=BG,fg=INK,insertbackground=INK,font=(FONT,12),highlightthickness=1,highlightbackground=LINE,highlightcolor=ACCENT)
   speaker_entry.pack(fill='x',ipady=8,pady=(5,6))
   self.label(body,'Leave blank for a collection with multiple speakers.',9,MUTED,anchor='w').pack(fill='x')
   actions=tk.Frame(body,bg=PAPER);actions.pack(fill='x',pady=(22,0))
@@ -1035,7 +1039,7 @@ class PlayerWindow:
   self.queue_tree=ttk.Treeview(frame,columns=('title','position'),show='headings',selectmode='browse',height=4)
   self.queue_tree.heading('title',text='RECORDING');self.queue_tree.heading('position',text='RESUME AT')
   self.queue_tree.column('title',width=420);self.queue_tree.column('position',width=100,stretch=False,anchor='center')
-  self.queue_tree.tag_configure('current',foreground=GREEN,font=(FONT,11,'bold'))
+  self.queue_tree.tag_configure('current',foreground=ACCENT,font=(FONT,11,'bold'))
   scroll=SlimScrollbar(frame,self.queue_tree.yview);self.queue_tree.configure(yscrollcommand=scroll.set);scroll.pack(side='right',fill='y');self.queue_tree.pack(fill='both',expand=True)
   self.queue_tree.bind('<Double-1>',lambda _:self.safe(lambda:self.queue_action('play')));self.queue_tree.bind('<Return>',lambda _:self.safe(lambda:self.queue_action('play')))
   self.queue_tree.bind('<ButtonPress-1>',lambda e:'break' if self.queue_tree.identify_region(e.x,e.y)=='separator' else None)
