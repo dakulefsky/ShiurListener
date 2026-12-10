@@ -127,3 +127,6 @@ e57845f9c25060b6a3f15876bed34c78f14f060b4d8dee6b2f83c60bb7ff5509  shiur-player-s
 68874d9d27bf1786f2f9b326d564a68a49d53d8525998eaa49521e9c9c127a00  shiur-player-setup-0.9.28.exe
 b84081eb1bfba12640bff335f578eb512c34fb69bfdc4b09c0f9d8814b307edd  shiur-player-windows-x64-0.9.28.zip
 8ae71df3b9b09aa685338ef2d9525ea32f595a99fbe646362aea95e045040f5a  shiur-player-standalone-source-0.9.28.zip
+668825a2df71d19b73e303660f5b26a00b0ec9356fca6b6562846a7c97858cc2  shiur-player-setup-0.9.29.exe
+fc8681ce77188b51c05b4eb5a6026c23e6eeffa0950b4bed5dc1b02da2e94cd9  shiur-player-windows-x64-0.9.29.zip
+d2ab487ce2ef9c8da83db8be4f4cbfd7285ceab22f4b66840f734bf0b6837dd7  shiur-player-standalone-source-0.9.29.zip

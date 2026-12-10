@@ -4,11 +4,14 @@
 
 [Download plugin](shiur-player-1.5.0.otzplugin). Bundled offline model/runtime; no Python or companion installation. Keeps the five-minute minimum, checks speech/music locally before playback, and preserves saved positions. Filtering is experimental and can make mistakes. [Instructions and limitations](../player/README.md). Install as an update to נגן שיעורים in Otzaria.
 
-## Current standalone: 0.9.28
+## Current standalone: 0.9.29
 
-[Download setup](shiur-player-setup-0.9.28.exe) or choose **Check for updates** in the app. # Shiur Player 0.9.28
+[Download setup](shiur-player-setup-0.9.29.exe) or choose **Check for updates** in the app. # Shiur Player 0.9.29
 
-The existing Shiur Player symbol now uses navy and bright blue in the app, on the Windows taskbar, and on desktop and Start menu shortcuts. Existing listening positions are preserved. Windows and Linux desktop checks and the actual packaged Windows installer pass.
+- Detect recordings added just after opening the app.
+- Refresh large collections faster.
+- See enhanced-audio cache usage in Settings and clear unused copies while keeping the active recording and original audio.
+- Use one verified VLC runtime version. Offline speech enhancement and in-app updates remain available. Existing listening positions are preserved. Windows and Linux desktop checks and the actual packaged Windows installer pass.
 
 ## Standalone: 0.8.1
 
